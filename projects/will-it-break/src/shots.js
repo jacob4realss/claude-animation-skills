@@ -174,7 +174,7 @@ function s3a({ makeStage }) {
       const turn = kf(t, [[0, 0.3], [TR - 0.4, 1.35], [TR, 1.5]], easeInOut);
       if (tau < 0) { p.position.copy(pp); p.rotation.set(Math.PI / 2, 0, turn); }
       else {
-        const d = 0.5 * G * tau * tau * 0.55;
+        const d = 0.5 * G * tau * tau * 0.35;
         p.position.copy(pp).add(V(0.02 * tau, -d, 0.12 * tau));
         p.rotation.set(Math.PI / 2 + tau * 5, tau * 3, turn + tau * 7);
       }
@@ -188,7 +188,7 @@ function s3a({ makeStage }) {
       const kd = glide(range(tau, 0, 0.8));
       if (tau > 0) {
         pos = pos.clone().lerp(pp.clone().add(V(0.03, 0.18, 0.12)), kd);
-        look = pp.clone().lerp(p.position, 0.6 + 0.4 * kd);
+        look = p.position.clone();
       }
       const s = shake(t, 0.25);
       place(c, [pos.x + s[0] * 0.15, pos.y + s[1] * 0.15, pos.z], [look.x, look.y, look.z]);
@@ -315,7 +315,7 @@ function s5({ makeStage }) {
   return {
     scene, camera: c,
     update(t) {
-      const ow = smooth(range(t, TB + 0.05, TB + 0.25)) * (1 - smooth(range(t, TB + 1.6, TB + 2.3)));
+      const ow = smooth(range(t, TB + 0.05, TB + 0.5)) * (1 - smooth(range(t, TB + 1.6, TB + 2.3)));
       pose(guy, t, {
         neck: [-0.25 + 0.45 * ow, 0, 0], head: [-0.3 + 0.35 * ow, 0, 0.05 * ow],
         chest: [0.08 * ow, 0, 0], drop: -0.03 * ow,
@@ -324,7 +324,8 @@ function s5({ makeStage }) {
       {
         const hd = wpos(guy.j.head, V(0.02, 0.24, 0.02));
         const sh = wpos(guy.j.rSh);
-        ikArm(guy, 'r', hd.clone().add(V(-0.07, 0.0, -0.04)).lerp(sh.clone().add(V(-0.05, -0.55, 0.1)), 1 - ow), sh.clone().add(V(-0.7, 0.25, -0.25)), V(0, -1, 0));
+        const arc = Math.sin(Math.PI * ow);
+        ikArm(guy, 'r', hd.clone().add(V(-0.07, 0.0, -0.04)).lerp(sh.clone().add(V(-0.05, -0.55, 0.1)), 1 - ow).add(V(-0.28 * arc, 0, -0.12 * arc)), sh.clone().add(V(-0.7, 0.25, -0.25)), V(0, -1, 0));
       }
       const headTop = wpos(guy.j.head, V(0, 0.235, 0.0));
       // penny: comes in from above, hits the head, pops off spinning (slow around the hit)
@@ -429,18 +430,18 @@ function s7b(ctx) {
   const b = golfBall();
   const T = B.s8 - B.s7b;
   return fallRig(ctx, {
-    obj: b, vt: GOLF_VT, wallZ: -2.2, fov: 30, arrowK: 2.6,
+    obj: b, vt: GOLF_VT, wallZ: -2.2, fov: 30, arrowK: 2.0,
     tau: t => 0.5 + t * 0.34,
     scroll: t => fallS(0.5 + t * 0.34, GOLF_VT) * 3.5,
     motion: (t) => ({ pos: V(0, 0, 0), rot: [t * 5, t * 2, 0] }),
     arrows: t => smooth(range(t, 1.9, 2.5)),
-    speedo: t => smooth(range(t, 0.2, 0.7)), speedoUp: -3.6, speedoSide: -1.4, speedoH: 1.2,
+    speedo: t => smooth(range(t, 0.2, 0.7)), speedoUp: 2.6, speedoSide: 1.0, speedoH: 1.0,
     camFn: (t, P) => {
       // ride above and behind, slowly swinging under it
       const k = glide(range(t, 0, T));
       const a = lerp(0.9, -0.3, k);
-      const R = lerp(0.42, 0.26, k);
-      return { pos: P.clone().add(V(Math.sin(a) * R, lerp(0.28, 0.08, k), Math.cos(a) * R)), look: P.clone().add(V(0, -0.03, 0)), aperture: 0.02, shake: 0.9 + k };
+      const R = lerp(0.52, 0.46, k);
+      return { pos: P.clone().add(V(Math.sin(a) * R, lerp(0.28, 0.15, k), Math.cos(a) * R)), look: P.clone().add(V(0, -0.03, 0)), aperture: 0.02, shake: 0.9 + k };
     },
   });
 }
@@ -560,7 +561,7 @@ function s10(ctx) {
     groundY: t => -(H - H * easeIn(range(t, 0, T))) - 0.2,
     motion: (t) => ({ pos: V(0, 0, 0), rot: [t * 7, 0.3, t * 2] }),
     arrows: () => 0,
-    speedo: t => smooth(range(t, 0.4, 0.9)),
+    speedo: t => smooth(range(t, 0.4, 0.9)) * (1 - smooth(range(t, T - 2.3, T - 1.8))),
     mph: (t, v) => Math.min(150, v * MPH), speedoUp: -1.9, speedoSide: 0.2, speedoH: 0.75, street: true,
     camFn: (t, P) => {
       // above and outside the ball looking down the facade; the street grows below
@@ -691,7 +692,7 @@ function s13({ makeStage }) {
       shadow.scale.setScalar(0.05 + sk * 0.9); shadowM.opacity = 0.65 * smooth(range(t, TF - 0.3, TF + 0.4));
       // medium on him, then a fast push in to his face as he looks up
       const k = glide(range(t, 0, TF));
-      const kp = easeIn(range(t, TF + 0.2, TF + 1.6));
+      const kp = easeIn(range(t, TF + 0.2, TF + 2.2)) * 0.9;
       const face = wpos(guy.j.head, V(0, 0.1, 0.05));
       const pos = V(lerp(0.45, 0.3, k), lerp(1.55, 1.6, k), lerp(2.2, 1.8, k)).lerp(face.clone().add(V(0.04, 0.22, 0.38)), kp);
       const look = V(0.0, lerp(1.45, 1.5, k), 0.4).lerp(face, kp);
