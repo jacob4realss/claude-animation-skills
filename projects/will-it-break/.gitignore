@@ -7,3 +7,4 @@ probe/
 audio.m4a
 *.mov
 overlay/*/vendor
+render.log
