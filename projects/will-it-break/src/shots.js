@@ -459,6 +459,7 @@ function s8({ makeStage }) {
   shards.position.copy(hitP); scene.add(shards);
   const sp = sparks(60, { speed: 0.9, spread: 1.4, gravity: -1.5, life: 0.7, size: 0.02, seed: 7, dir: n, color: [0.8, 0.9, 1.0] });
   sp.position.copy(hitP); scene.add(sp);
+  const bs = streak(0xffffff); scene.add(bs);
   const c = cam(34);
   const TH = B.glassHit - B.s8;
   const slow = 0.22;
@@ -471,6 +472,7 @@ function s8({ makeStage }) {
       if (u < 0) b.position.copy(hitP).addScaledVector(n, R).add(V(0, -u * 18, 0));
       else b.position.copy(hitP).addScaledVector(n, R + u * 1.4).add(V(0.4 * u, 2.2 * u - 4.9 * u * u, 0));
       b.rotation.set(t * 6, 0, t * 3);
+      bs.set(b.position.clone().add(V(0, 1.2, 0)), b.position, b.R * 1.2, u < 0 ? 0.35 : 0);
       crack.grow(lt < 0 ? 0 : easeOut(range(lt, 0, 1.4)));
       const ru = rip.material.uniforms;
       ru.uCenter.value.copy(ws.worldToLocal(hitP.clone()));
@@ -578,6 +580,7 @@ function s11({ makeStage }) {
   const ds = dust(26, { seed: 6, size: 0.9, spread: 1.6, rise: 0.7 }); ds.position.copy(P); scene.add(ds);
   const sp = sparks(50, { speed: 1.6, spread: 1.2, gravity: -4, life: 0.5, size: 0.03, seed: 2, dir: V(0, 1, 0), color: [1, 0.85, 0.55] });
   sp.position.copy(P).add(V(0, 0.05, 0)); scene.add(sp);
+  const bs = streak(0xf0e8ff); scene.add(bs);
   const c = cam(34);
   const TI = B.impact - B.s11;
   const slow = 0.18;
@@ -589,6 +592,7 @@ function s11({ makeStage }) {
       if (u < 0) b.position.copy(P).add(V(0, b.R - u * 60, 0));
       else b.position.copy(P).add(V(0, b.R - Math.min(0.05, u * 3), 0));
       b.rotation.set(t * 5, 0.3, 0);
+      bs.set(b.position.clone().add(V(0, 4, 0)), b.position, b.R * 0.8, u < 0 ? 0.4 : 0);
       crack.grow(lt < 0 ? 0 : easeOut(range(lt, 0, 1.5)));
       const ru = rip.material.uniforms;
       ru.uCenter.value.copy(st.sidewalk.worldToLocal(P.clone()));

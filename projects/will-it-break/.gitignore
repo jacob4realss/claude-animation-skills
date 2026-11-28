@@ -5,3 +5,5 @@ stills/
 seg/
 probe/
 audio.m4a
+*.mov
+overlay/*/vendor
