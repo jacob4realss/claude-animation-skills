@@ -93,7 +93,7 @@ function s1({ makeStage }) {
       man.setMouth(0);
       const pp = pinch(man).add(V(0, 0.009, 0.006));
       p.position.copy(pp); p.rotation.set(Math.PI / 2 - 0.5, 0, 0.3 + Math.sin(t * 1.1) * 0.08);
-      glint.position.copy(pp).add(V(0.004, 0.006, 0.005)); glint.scale.setScalar(0.008); glint.material.opacity = 0.6 * Math.sin(t * 2.2) ** 8;
+      glint.position.copy(pp).add(V(0.004, 0.006, 0.005)); glint.visible = false;
       // over-the-shoulder push in, then crane out over the edge and tilt straight down
       const k1 = glide(range(t, 0, T1));
       const k2 = glide(range(t, T1 - 0.2, T1 + 1.0));
@@ -101,7 +101,11 @@ function s1({ makeStage }) {
       const lookA = pp.clone().add(V(-0.005, -0.012, 0.02));
       const posB = V(0.35, 1.9, 0.9);
       const lookB = V(0.4, -150, 2.0);
-      const pos = posA.clone().lerp(posB, k2), look = lookA.clone().lerp(lookB, k2);
+      const pos = posA.clone().lerp(posB, k2);
+      const dA = lookA.clone().sub(posA).normalize(), dB = lookB.clone().sub(posB).normalize();
+      const qd = new THREE.Quaternion().setFromUnitVectors(dA, dB);
+      const dir = dA.clone().applyQuaternion(new THREE.Quaternion().slerp(qd, k2));
+      const look = pos.clone().addScaledVector(dir, 2);
       const s = shake(t, 0.8);
       place(c, [pos.x + s[0], pos.y + s[1], pos.z + s[2]], [look.x, look.y, look.z]);
       c.fov = lerp(34, 40, k2); c.updateProjectionMatrix();
@@ -261,12 +265,12 @@ function s3b(ctx) {
     scroll: t => fallS((t + t0) * rate, PENNY_VT) * 1.6,
     motion: (t, tau) => ({ pos: V(Math.sin(t * 1.7) * 0.004, 0, 0), rot: [Math.PI / 2 + t * 3.1, t * 1.3, t * 4.2] }),
     arrows: t => smooth(range(t, 0.9, 1.5)),
-    speedo: t => smooth(range(t, 4.9, 5.4)),
+    speedo: () => 0,
     camFn: (t, P) => {
       const k = glide(range(t, 0, 7.2));
       const a = lerp(-0.5, 0.35, k);
-      const R = lerp(0.21, 0.16, k);
-      return { pos: P.clone().add(V(Math.sin(a) * R, 0.03 - 0.015 * k, Math.cos(a) * R)), look: P.clone().add(V(0, -0.003, 0)), aperture: 0.03, shake: 0.6 };
+      const R = lerp(0.27, 0.23, k);
+      return { pos: P.clone().add(V(Math.sin(a) * R, 0.03 - 0.015 * k, Math.cos(a) * R)), look: P.clone().add(V(0, -0.006, 0)), aperture: 0.025, shake: 0.6 };
     },
   });
 }
@@ -317,7 +321,7 @@ function s5({ makeStage }) {
         chest: [0.08 * ow, 0, 0], drop: -0.03 * ow,
       });
       guy.setMouth(0.15 + 0.75 * ow);
-      if (ow > 0.01) {
+      {
         const hd = wpos(guy.j.head, V(0.02, 0.24, 0.02));
         const sh = wpos(guy.j.rSh);
         ikArm(guy, 'r', hd.clone().add(V(-0.07, 0.0, -0.04)).lerp(sh.clone().add(V(-0.05, -0.55, 0.1)), 1 - ow), sh.clone().add(V(-0.7, 0.25, -0.25)), V(0, -1, 0));
@@ -425,18 +429,18 @@ function s7b(ctx) {
   const b = golfBall();
   const T = B.s8 - B.s7b;
   return fallRig(ctx, {
-    obj: b, vt: GOLF_VT, wallZ: -2.2, fov: 30, arrowK: 4,
+    obj: b, vt: GOLF_VT, wallZ: -2.2, fov: 30, arrowK: 2.6,
     tau: t => 0.5 + t * 0.34,
     scroll: t => fallS(0.5 + t * 0.34, GOLF_VT) * 3.5,
     motion: (t) => ({ pos: V(0, 0, 0), rot: [t * 5, t * 2, 0] }),
     arrows: t => smooth(range(t, 1.9, 2.5)),
-    speedo: t => smooth(range(t, 0.2, 0.7)),
+    speedo: t => smooth(range(t, 0.2, 0.7)), speedoUp: -3.6, speedoSide: -1.4, speedoH: 1.2,
     camFn: (t, P) => {
       // ride above and behind, slowly swinging under it
       const k = glide(range(t, 0, T));
       const a = lerp(0.9, -0.3, k);
       const R = lerp(0.42, 0.26, k);
-      return { pos: P.clone().add(V(Math.sin(a) * R, lerp(0.28, 0.08, k), Math.cos(a) * R)), look: P.clone().add(V(0, -0.02, 0)), aperture: 0.02, shake: 0.9 + k };
+      return { pos: P.clone().add(V(Math.sin(a) * R, lerp(0.28, 0.08, k), Math.cos(a) * R)), look: P.clone().add(V(0, -0.03, 0)), aperture: 0.02, shake: 0.9 + k };
     },
   });
 }
@@ -525,7 +529,8 @@ function s9({ makeStage }) {
       const k = glide(range(t, 0, TR));
       const kd = glide(range(tau, 0, 0.7));
       const cpos = V(lerp(1.25, 0.85, k), lerp(0.95, 1.05, k), lerp(1.05, 0.7, k)).lerp(V(0.55, 1.6, 0.6), kd);
-      const look = (tau < 0 ? pos.clone().add(V(0, 0.05, 0)) : edge.clone().lerp(pos, 0.6));
+      const look = edge.clone().lerp(pos, 0.6 * kd).add(V(0, 0.05 * (1 - kd), 0));
+      if (tau < 0) look.copy(pos).add(V(0, 0.05, 0));
       const s = shake(t, 0.5 + (t > TT ? Math.exp(-(t - TT) * 6) * 6 : 0));
       place(c, [cpos.x + s[0], cpos.y + s[1], cpos.z + s[2]], [look.x, look.y, look.z]);
       // arrows while the narration says "almost no drag": huge gravity, tiny air (at 25 mph)

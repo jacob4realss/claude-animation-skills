@@ -106,9 +106,9 @@ def glass(d=1.8, g=1.0):
 def boom(d=3.0, g=1.0):
     n = int(d * SR); t = T(n)
     f = 34 * (1 + 2.5 * np.exp(-t * 14))
-    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 1.6)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3.0)
     crunch = bp(noise(d), 300, 4000) * np.exp(-t * 9) * .9
-    rumble = lp(noise(d), 160) * np.exp(-t * 1.1) * 2.2
+    rumble = lp(noise(d), 160) * np.exp(-t * 2.6) * 1.8
     clat = np.zeros(n)
     for i in range(36):
         at = .05 + rng.uniform(0, 1.6) ** 1.3; place(clat, bp(noise(.05), 900, 5000) * np.exp(-T(int(.05 * SR)) * 60) * .35 * np.exp(-at), at)
@@ -124,21 +124,21 @@ def zing(d=.9, g=1.0):
     n = int(d * SR); t = T(n); f = 3200 * (0.25 ** (t / d))
     return (np.sin(2 * np.pi * np.cumsum(f) / SR) * .3 + bp(noise(d), 1500, 7000) * .2) * np.minimum(1, t / .05) * g
 
-music = np.zeros(N); sfx = np.zeros(N)
+music = np.zeros(N); sfx = np.zeros(N); amb = np.zeros(N)
 BEAT = 60 / 100
 
 # ---- hook 0..s2: suspense pulse at the top of the tower ----
 for i in range(int((B['s2'] - .1) / (BEAT / 2))):
     place(music, pizz(52 if i % 4 else 40, .3, .45), i * BEAT / 2)
 place(music, pad([64, 67, 71], B['s2'] + .4, .22), 0)
-place(sfx, wind(B['s2'] + .3, .22), 0)
+place(amb, wind(B['s2'] + .3, .22), 0)
 place(sfx, thud(70, .5, .8), .05, .35); place(sfx, clap(), .05, .2)      # title slams
 place(sfx, thud(55, .6, 1.0), .32, .45); place(sfx, clap(), .32, .25)
 place(sfx, whoosh(.5, False, .5), B['tiltDown'] - .1)
 
 # ---- "like a bullet" ----
 place(music, riser(B['bulletHit'] - B['s2'] + .2, .55), B['s2'])
-place(sfx, zing(B['bulletHit'] - B['s2'] - .3, .7), B['s2'] + .4)
+place(sfx, zing(B['bulletHit'] - B['s2'] - .3, .4), B['s2'] + .4)
 place(sfx, whoosh(.3, True, .8), B['bulletHit'] - .25)
 
 # ---- penny section (s3a..s5): curious, playful ----
@@ -158,12 +158,12 @@ def playful(t0, t1, g=1.0, glk=True, hats=False, bass_oct=False):
         if hats:
             for k in range(8): place(music, hat(.05, .8 if k % 2 else .5), t + k * BEAT / 2, g)
         t += 4 * BEAT; bar += 1
-place(sfx, wind(B['s3b'] - B['s3a'], .18), B['s3a'])
+place(amb, wind(B['s3b'] - B['s3a'], .18), B['s3a'])
 place(sfx, ping(3400, .6, .35), B['pennyRelease'] - .05)               # coin slips
 playful(B['s3a'] + .1, B['bonk'] - .05, .8)
 d = B['s4'] - B['s3b']
-place(sfx, rush(lambda t: np.tanh((t + 1) / 2.2), d, .30), B['s3b'])
-place(sfx, rush(lambda t: .9 + .1 * np.sin(t * 2.6), B['s5'] - B['s4'], .22), B['s4'])
+place(amb, rush(lambda t: np.tanh((t + 1) / 2.2), d, .30), B['s3b'])
+place(amb, rush(lambda t: .9 + .1 * np.sin(t * 2.6), B['s5'] - B['s4'], .22), B['s4'])
 for k in range(3): place(sfx, whoosh(.5, k % 2 == 0, .12), B['s4'] + .3 + k * 1.2)  # flutter swishes
 place(sfx, ping(2400, .5, .3), B['label25'])
 
@@ -176,15 +176,15 @@ place(sfx, rattle(1.0, .8), B['pennyLand'] + .36)
 playful(B['pennyLand'] + .9, B['s8'] + .72, .9, glk=True, hats=True, bass_oct=True)    # golf: energy up
 
 # ---- golf ----
-place(sfx, wind(B['s7b'] - B['s7a'], .15), B['s7a'])
+place(amb, wind(B['s7b'] - B['s7a'], .15), B['s7a'])
 place(sfx, whoosh(.6, False, .5), B['golfPass'] - .2)
-place(sfx, rush(lambda t: np.clip(.3 + t / 6, 0, 1), B['s8'] - B['s7b'], .35), B['s7b'])
+place(amb, rush(lambda t: np.clip(.3 + t / 6, 0, 1), B['s8'] - B['s7b'], .35), B['s7b'])
 place(sfx, glass(1.8, .9), B['glassHit']); place(sfx, thud(120, .4, .6), B['glassHit'])
 place(music, pad([55, 62, 67], 2.2, .25, 700), B['glassHit'])                   # slow-mo hang
 
 # ---- bowling: ominous ----
 place(music, sub_drone(B['s10'] - B['s9'] + .2, 41.2, 1.0), B['s9'])
-place(sfx, wind(B['s10'] - B['s9'], .15), B['s9'])
+place(amb, wind(B['s10'] - B['s9'], .15), B['s9'])
 place(sfx, thud(45, .9, 1.2), B['ballThud']); place(sfx, lp(noise(.6), 300) * np.exp(-T(int(.6 * SR)) * 6) * .6, B['ballThud'])
 for i in range(int((B['rollOff'] - B['ballThud'] - .3) / BEAT)):
     place(music, tom(70, .6), B['ballThud'] + .6 + i * BEAT)                     # heartbeat toms
@@ -198,11 +198,11 @@ t = B['s10']; gap = BEAT
 while t < B['impact'] - .2:
     place(music, tom(80 + 40 * (t - B['s10']) / d, .4 + .5 * (t - B['s10']) / d), t); place(music, hat(.05, .7), t)
     gap = max(BEAT / 4, gap * .9); t += gap
-place(sfx, rush(lambda t: np.clip(.25 + t / d, 0, 1.15), d, .55), B['s10'])
+place(amb, rush(lambda t: np.clip(.25 + t / d, 0, 1.15), d, .55), B['s10'])
 for k in range(5): place(sfx, ping(1800 + k * 300, .25, .18), B['s10'] + .6 + k * .45)   # speedo ticks
 
 # ---- impact: everything cuts to the boom, slow-mo tail ----
-place(sfx, boom(3.0, 1.0), B['impact'])
+place(sfx, boom(3.0, .8), B['impact'])
 place(sfx, whoosh(.35, True, .6), B['impact'] - .3)
 place(music, pad([40, 47], 2.8, .3, 400), B['impact'] + .1)
 
@@ -215,16 +215,21 @@ place(sfx, ping(3300, .5, .5), B['s13'] + .27); place(sfx, ping(3000, .35, .4), 
 # the button: a falling whistle and a cut to black on the thud
 place(sfx, falling_whistle(B['end'] - .2 - B['finalPush'], .8), B['finalPush'])
 place(music, sub_drone(B['end'] - B['finalPush'], 41.2, .8), B['finalPush'])
-place(sfx, thud(40, 1.0, 1.4), B['end'] - .2)
+place(sfx, fade(thud(40, 1.0, 1.4), .005, .3)[:int(.45 * SR)], B['end'] - .45)
 
 # ---------------- duck the bed under the voice, write ----------------
 vo, sr = sf.read('audio/vo.wav')
 if vo.ndim > 1: vo = vo.mean(1)
 vo = np.pad(vo, (0, max(0, N - len(vo))))[:N]
 env = np.sqrt(np.maximum(0, lp(vo ** 2, 6))) ; env = np.clip(env / (np.percentile(env, 95) + 1e-9), 0, 1)
-duck = 1 - .62 * np.clip(env * 1.6, 0, 1)                 # about -8.5 dB under speech
-music *= lp(duck, 4)
-bed = music * .55 + sfx * .8
+duck = 1 - .8 * np.clip(env * 1.6, 0, 1)                  # about -14 dB under speech
+dk = lp(duck, 4)
+music *= dk; amb *= dk
+sfx *= lp(1 - .86 * np.clip(env * 1.6, 0, 1), 10)      # effects: about -17 dB under speech (hits land in the gaps)
+bed = music * .38 + amb * .5 + sfx * .8
 bed = np.tanh(bed * 1.2) / 1.2
 sf.write('audio/bed.wav', bed, SR)
 print('bed', len(bed) / SR, 's  peak', np.abs(bed).max())
+import os
+if os.environ.get('STEMS'):
+    for name, x in [('music', music * .38), ('amb', amb * .5), ('sfx', sfx * .8)]: sf.write(f'audio/stem_{name}.wav', x, SR)
