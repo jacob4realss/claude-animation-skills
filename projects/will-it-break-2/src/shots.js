@@ -584,7 +584,7 @@ function insB({ makeStage }) {
   soil.rotation.x = -Math.PI / 2; soil.position.set(OFF.x, 0.003, OFF.z); scene.add(soil);
   const bu = bush(7); bu.position.copy(OFF); scene.add(bu);
   const p = makePhone(); scene.add(p);
-  const c = cam(36);
+  const c = cam(36); c.near = 0.42;
   return {
     scene, camera: c,
     update(t) {
@@ -592,8 +592,11 @@ function insB({ makeStage }) {
       const lt = t - 0.6, tr = lt < 0 ? 0.17 + lt : 0.17 + lt / 4;
       if (tr < 0) { sample(PB, 0, p, OFF); p.position.y -= tr * 13; } else sample(PB, tr, p, OFF);
       bu.update(t, 0.6, 1.2);
-      place(c, [0.9, 0.75, OFF.z + 1.25], [OFF.x, 0.45, OFF.z]);
-      return { dof: { focus: 1.4, aperture: 0.004, maxblur: 0.008 }, bloom: 0.35 };
+      // track the phone down through the branches; the near plane cuts away the leaves
+      // between lens and phone so the slowdown stays readable (a cutaway, like insA's close follow)
+      const P = p.position, ly = Math.max(0.03, P.y);
+      place(c, [P.x + 0.42, ly + 0.1, P.z + 0.5], [P.x, ly, P.z]);
+      return { dof: { focus: 0.66, aperture: 0.004, maxblur: 0.006 }, bloom: 0.35 };
     },
   };
 }

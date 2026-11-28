@@ -162,6 +162,7 @@ const Split: React.FC = () => {
         <Video src={staticFile('insertB.mp4')} style={{width: 1080, height: 1920, translate: '0px -560px'}} />
       </div>
       <div style={{position: 'absolute', left: 0, right: 0, top: 956, height: 8, background: 'white', scale: `${s} 1`}} />
+      <div style={{position: 'absolute', right: 60, top: 250, opacity: s, background: '#e5443a', color: 'white', fontFamily: 'Inter', fontWeight: 700, fontSize: 34, letterSpacing: 2, padding: '8px 22px', borderRadius: 999}}>BOTH 4× SLOW-MO</div>
       {lab('CONCRETE', 'stops in a split second', '#e5443a', 250)}
       {lab('BUSH', 'stops over inches', '#2bb37a', 1000)}
     </AbsoluteFill>
