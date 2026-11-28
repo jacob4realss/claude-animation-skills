@@ -1,10 +1,20 @@
 {
   "name": "animation-skills",
   "version": "1.0.0",
-  "description": "Six Claude Code skills that make animations for reels, no footage needed: zach-d-films, stick-figure, minimalistic-graphics, map-route, breakdown and graph. Rendered on your computer with HyperFrames, three.js and Playwright.",
-  "author": { "name": "Artem Novitckii", "url": "https://novitckii.com" },
+  "description": "Animation skills for Claude Code: the original six reel makers (zach-d-films, stick-figure, minimalistic-graphics, map-route, breakdown, graph), four more upstream styles, and open-source community skills (HyperFrames, motion doctrine, cartoon 3D, toy 3D, hand-drawn, kinetic type), indexed by /animation-director. See THIRD_PARTY.md for sources.",
+  "author": {
+    "name": "Artem Novitckii",
+    "url": "https://novitckii.com"
+  },
   "homepage": "https://novitckii.com/resources/animation-skills/",
   "repository": "https://github.com/artemnovitckii/claude-animation-skills",
   "license": "MIT",
-  "keywords": ["animation", "reels", "motion-graphics", "three.js", "hyperframes", "instagram"]
+  "keywords": [
+    "animation",
+    "reels",
+    "motion-graphics",
+    "three.js",
+    "hyperframes",
+    "instagram"
+  ]
 }

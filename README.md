@@ -15,6 +15,20 @@ Skills for Claude Code that make animations for reels, with no footage needed. Y
 
 See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.com/resources/animation-skills/)**
 
+## More skills in this fork
+
+This fork adds open-source skills from other repositories, listed with sources and licenses in [THIRD_PARTY.md](THIRD_PARTY.md). Start with `/animation-director`. It says which skill fits a request and how to combine several into one video.
+
+| Skill | What it makes |
+|---|---|
+| `/animation-director` | The index: which skill to use, the camera and motion rulebooks, and how to combine picture, overlays, voice, music and captions. |
+| `/dan-koe`, `/kurzgesagt`, `/low-poly`, `/minecraft` | Four more reel styles from the upstream repo: a branching line-art tree, a flat-vector space shot, a PS1-era low-poly scene and a voxel cottage that builds itself. |
+| `/cartoon-3d-short` | A 55 to 70 s cartoon story short, with 2D characters in a 3D world (three.js in Remotion), plus detailed camera and framing rules. |
+| `/3d-toy-character`, `/hand-drawn-cartoon`, `/kinetic-typography`, `/data-story-charts`, `/system-diagram-animation` | Five motion-design styles rendered with HyperFrames. |
+| `/hyperframes`, `/hyperframes-cli`, `/hyperframes-registry`, `/media-use` | HeyGen's own HyperFrames skills: the render contract, the CLI, about 450 ready-made blocks, and music, SFX and voice. |
+| `/motion-doctrine`, `/cut-the-curve`, `/seam-craft` | HeyGen's camera-continuity rules: how a shot exits decides how the next one enters, plus velocity-matched transitions. |
+| `/motion-design` | A code-only motion-design pipeline: springs, log-space camera zoom, real motion blur and parallel renders. |
+
 ## Install
 
 You need macOS or Linux with **ffmpeg**, **Node.js 18+** and **Python 3.9+**.

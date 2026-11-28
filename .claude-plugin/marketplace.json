@@ -1,12 +1,15 @@
 {
   "name": "claude-animation-skills",
-  "owner": { "name": "Artem Novitckii", "url": "https://novitckii.com" },
+  "owner": {
+    "name": "Artem Novitckii",
+    "url": "https://novitckii.com"
+  },
   "description": "Artem Novitckii's animation skills for Claude Code.",
   "plugins": [
     {
       "name": "animation-skills",
       "source": "./",
-      "description": "Six skills that make animations for reels with no footage: a 3D cartoon explainer, a stick-figure explainer, minimal black-and-white line art, a 3D map route, a 3D exploded view and a minimal line graph."
+      "description": "Reel animation skills with no footage needed (3D cartoon explainer, stick figure, line art, map route, exploded view, graph, low-poly, voxel, space), plus open-source HyperFrames, camera-motion and cartoon skills from the community."
     }
   ]
 }
