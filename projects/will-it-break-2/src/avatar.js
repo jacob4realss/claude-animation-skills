@@ -85,10 +85,12 @@ export function makeDash({ shirt = 0x2bb3a0, pants = 0x2c3e66, skin = 0xf4c9a0, 
   const head = new THREE.Group(); head.position.y = 0.06; neck.add(head);
   const skull = rb(0.4, 0.38, 0.36, 0.11, M.skin, 6); skull.position.y = 0.19; head.add(skull);
   // hair: a chunky block cap with a swept fringe
-  const cap = rb(0.42, 0.13, 0.38, 0.06, M.hair); cap.position.set(0, 0.36, -0.01); head.add(cap);
-  const back = rb(0.42, 0.24, 0.1, 0.05, M.hair); back.position.set(0, 0.27, -0.15); head.add(back);
-  const fringe = rb(0.24, 0.08, 0.1, 0.035, M.hair); fringe.position.set(0.08, 0.32, 0.15); fringe.rotation.z = -0.25; head.add(fringe);
-  for (const s of [-1, 1]) { const sb = rb(0.06, 0.12, 0.12, 0.025, M.hair); sb.position.set(s * 0.2, 0.25, 0.02); head.add(sb); }
+  // hair lives in its own group pivoting at the crown, so it can bounce with follow-through
+  const hairG = new THREE.Group(); hairG.position.set(0, 0.3, -0.02); head.add(hairG);
+  const cap = rb(0.42, 0.13, 0.38, 0.06, M.hair); cap.position.set(0, 0.06, 0.01); hairG.add(cap);
+  const back = rb(0.42, 0.24, 0.1, 0.05, M.hair); back.position.set(0, -0.03, -0.13); hairG.add(back);
+  const fringe = rb(0.24, 0.08, 0.1, 0.035, M.hair); fringe.position.set(0.08, 0.02, 0.17); fringe.rotation.z = -0.25; hairG.add(fringe);
+  for (const s of [-1, 1]) { const sb = rb(0.06, 0.12, 0.12, 0.025, M.hair); sb.position.set(s * 0.2, -0.05, 0.04); hairG.add(sb); }
   // ears
   for (const s of [-1, 1]) { const e = rb(0.05, 0.09, 0.06, 0.02, M.skin); e.position.set(s * 0.21, 0.2, 0); head.add(e); }
   // face decal
@@ -97,7 +99,7 @@ export function makeDash({ shirt = 0x2bb3a0, pants = 0x2c3e66, skin = 0xf4c9a0, 
   const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace; ftex.anisotropy = 8;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.33), new THREE.MeshPhysicalMaterial({ map: ftex, transparent: true, roughness: 0.4, clearcoat: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
   face.position.set(0, 0.18, 0.181); head.add(face);
-  j.neck = neck; j.head = head;
+  j.neck = neck; j.head = head; j.hair = hairG;
 
   // arms: shoulder ball, upper block, elbow, forearm block, mitt hand
   for (const s of [1, -1]) {
@@ -134,6 +136,8 @@ export function makeDash({ shirt = 0x2bb3a0, pants = 0x2c3e66, skin = 0xf4c9a0, 
         j[k].rotation.set(v[0], v[1], v[2], 'YXZ');
       }
       pelvis.position.y = DASH.hipY + (p.drop || 0);
+      const hr = p.hair || [0, 0, 0]; hairG.rotation.set(hr[0], hr[1], hr[2]);
+      const br = p.breath || 0; chest.scale.set(1 + br * 0.015, 1 + br * 0.01, 1 + br * 0.03);
       // squash & stretch on the whole body (scale y, compensate xz)
       const sq = p.squash || 0;
       root.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);

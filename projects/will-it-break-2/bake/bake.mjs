@@ -90,3 +90,7 @@ for (const d of [a, b]) {
   const impact = d.contacts.length ? d.speeds[Math.round(d.contacts[0] / d.rec) - 1] : null;
   console.log(d.name, 'frames', d.frames.length, 'first contact', d.contacts[0], 's at', impact, 'm/s');
 }
+// 3) pocket drop: slips out at ~0.95 m, starts nearly still, lands on concrete
+const c = run({ name: 'phone_pocket', y0: 0.95, v0: [0.15, -0.3, 0.25], w0: [2.5, 0.4, 1.6], q0: tilt(1.2, 0.3),
+  surface: { restitution: 0.32, friction: 0.55 }, seconds: 2.5 });
+console.log(c.name, 'impact', c.speeds[Math.round(c.contacts[0] / c.rec) - 1], 'm/s');
