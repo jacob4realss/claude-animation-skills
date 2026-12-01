@@ -78,7 +78,11 @@ def prepare(template, spec, dur, work, three=False):
 
 
 def hyperframes(*args):
-    return subprocess.run(['npx', '--yes', HYPERFRAMES, *map(str, args)], capture_output=True, text=True)
+    # HYPERFRAMES_CLI=/path/to/node_modules/hyperframes/dist/cli.js uses a local install instead of npx
+    # (for machines where npx cannot finish installing it, e.g. a blocked onnxruntime download).
+    cli = os.environ.get('HYPERFRAMES_CLI')
+    cmd = ['node', cli] if cli else ['npx', '--yes', HYPERFRAMES]
+    return subprocess.run([*cmd, *map(str, args)], capture_output=True, text=True)
 
 
 def render(work, out):

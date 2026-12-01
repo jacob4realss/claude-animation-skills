@@ -1,0 +1,288 @@
+{
+ "cuts": [
+  {
+   "id": "town",
+   "start": 0,
+   "cap": "low",
+   "end": 3.433333333333333
+  },
+  {
+   "id": "slipperCU",
+   "start": 3.433333333333333,
+   "cap": "top",
+   "end": 4.466666666666667
+  },
+  {
+   "id": "h1a",
+   "start": 4.466666666666667,
+   "cap": "top",
+   "end": 5.2
+  },
+  {
+   "id": "h1b",
+   "start": 5.2,
+   "cap": "top",
+   "end": 5.933333333333334
+  },
+  {
+   "id": "h1c",
+   "start": 5.933333333333334,
+   "cap": "low",
+   "end": 7.033333333333333
+  },
+  {
+   "id": "kevin",
+   "start": 7.033333333333333,
+   "cap": "top",
+   "end": 9.766666666666667
+  },
+  {
+   "id": "grandma",
+   "start": 9.766666666666667,
+   "cap": "low",
+   "end": 12.2
+  },
+  {
+   "id": "examine",
+   "start": 12.2,
+   "cap": "top",
+   "end": 15.366666666666667
+  },
+  {
+   "id": "h2a",
+   "start": 15.366666666666667,
+   "cap": "top",
+   "end": 16.066666666666666
+  },
+  {
+   "id": "h2b",
+   "start": 16.066666666666666,
+   "cap": "top",
+   "end": 16.8
+  },
+  {
+   "id": "h2c",
+   "start": 16.8,
+   "cap": "top",
+   "end": 17.9
+  },
+  {
+   "id": "reveal",
+   "start": 17.9,
+   "cap": "low",
+   "end": 19.466666666666665
+  },
+  {
+   "id": "laugh",
+   "start": 19.466666666666665,
+   "cap": "top",
+   "end": 20.866666666666667
+  },
+  {
+   "id": "run",
+   "start": 20.866666666666667,
+   "cap": "top",
+   "end": 21.933333333333334
+  },
+  {
+   "id": "lookup",
+   "start": 21.933333333333334,
+   "cap": "low",
+   "end": 22.533333333333335
+  },
+  {
+   "id": "h3a",
+   "start": 22.533333333333335,
+   "cap": "top",
+   "end": 23.2
+  },
+  {
+   "id": "h3b",
+   "start": 23.2,
+   "cap": "low",
+   "end": 23.966666666666665
+  },
+  {
+   "id": "h3c",
+   "start": 23.966666666666665,
+   "cap": "top",
+   "end": 24.866666666666667
+  },
+  {
+   "id": "landing",
+   "start": 24.866666666666667,
+   "cap": "top",
+   "end": 26.6
+  },
+  {
+   "id": "flight",
+   "start": 26.6,
+   "cap": "low",
+   "end": 28.2
+  },
+  {
+   "id": "stunned",
+   "start": 28.2,
+   "cap": "top",
+   "end": 29.3
+  },
+  {
+   "id": "silver",
+   "start": 29.3,
+   "cap": "top",
+   "end": 31.2
+  },
+  {
+   "id": "reveal1st",
+   "start": 31.2,
+   "cap": "top",
+   "end": 33.6
+  },
+  {
+   "id": "lineup",
+   "start": 33.6,
+   "cap": "top",
+   "end": 35.3
+  },
+  {
+   "id": "coach",
+   "start": 35.3,
+   "cap": "top",
+   "end": 36.766666666666666
+  },
+  {
+   "id": "class",
+   "start": 36.766666666666666,
+   "cap": "top",
+   "end": 39.166666666666664
+  },
+  {
+   "id": "unimpressed",
+   "start": 39.166666666666664,
+   "cap": "low",
+   "end": 40
+  }
+ ],
+ "T": {
+  "except": 3.57,
+  "grandma": 9.88,
+  "boosters": 9,
+  "subscription": 11.32,
+  "so": 13.92,
+  "practiced": 14.48,
+  "everyone3": 19.56,
+  "laughed": 20.12,
+  "then": 21,
+  "my4": 26.69,
+  "stadium": 27.89,
+  "he5": 31.44,
+  "gold": 32.64,
+  "now6": 33.85,
+  "h1": [
+   4.73,
+   5.47,
+   6.21
+  ],
+  "h2": [
+   15.61,
+   16.35,
+   17.09
+  ],
+  "h3": [
+   22.77,
+   23.51,
+   24.25
+  ],
+  "h4": [
+   36.95,
+   37.69,
+   38.43
+  ]
+ },
+ "lines": [
+  {
+   "i": 0,
+   "start": 0.15,
+   "end": 4.38,
+   "text": "In this town, everyone buys expensive shoes. Except me."
+  },
+  {
+   "i": 1,
+   "start": 7.18,
+   "end": 11.99,
+   "text": "Kevin bought shoes with rocket boosters. Grandma bought the premium subscription."
+  },
+  {
+   "i": 2,
+   "start": 12.34,
+   "end": 15.21,
+   "text": "I had slippers. So I practiced."
+  },
+  {
+   "i": 3,
+   "start": 18.06,
+   "end": 22.37,
+   "text": "On competition day, everyone laughed. Then I jumped."
+  },
+  {
+   "i": 4,
+   "start": 25.27,
+   "end": 28.51,
+   "text": "I cleared the bar. My slipper cleared the stadium."
+  },
+  {
+   "i": 5,
+   "start": 29.46,
+   "end": 33.19,
+   "text": "The mayor gave me silver. He gave my slipper gold."
+  },
+  {
+   "i": 6,
+   "start": 33.79,
+   "end": 36.35,
+   "text": "Now everyone wants my training program."
+  }
+ ],
+ "huss": [
+  {
+   "n": 1,
+   "start": 4.68,
+   "end": 6.78,
+   "beats": [
+    4.73,
+    5.47,
+    6.21
+   ]
+  },
+  {
+   "n": 2,
+   "start": 15.56,
+   "end": 17.66,
+   "beats": [
+    15.61,
+    16.35,
+    17.09
+   ]
+  },
+  {
+   "n": 3,
+   "start": 22.72,
+   "end": 24.82,
+   "beats": [
+    22.77,
+    23.51,
+    24.25
+   ]
+  },
+  {
+   "n": 4,
+   "start": 36.9,
+   "end": 39,
+   "beats": [
+    36.95,
+    37.69,
+    38.43
+   ]
+  }
+ ]
+}

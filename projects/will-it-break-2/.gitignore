@@ -1,0 +1,8 @@
+node_modules
+*.mp4
+*.wav
+stills/
+seg/
+render.log
+*.mov
+audio.m4a

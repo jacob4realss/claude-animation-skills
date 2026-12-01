@@ -1,0 +1,10 @@
+node_modules
+*.mp4
+*.wav
+stills/
+seg/
+probe/
+audio.m4a
+*.mov
+overlay/*/vendor
+render.log
