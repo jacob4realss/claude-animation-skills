@@ -1,0 +1,272 @@
+{
+ "cuts": [
+  {
+   "id": "town",
+   "start": 0,
+   "cap": "low",
+   "end": 3.4
+  },
+  {
+   "id": "feetCU",
+   "start": 3.4,
+   "cap": "top",
+   "end": 4.4
+  },
+  {
+   "id": "h1a",
+   "start": 4.4,
+   "cap": "top",
+   "end": 5.066666666666666
+  },
+  {
+   "id": "h1b",
+   "start": 5.066666666666666,
+   "cap": "top",
+   "end": 5.833333333333333
+  },
+  {
+   "id": "h1c",
+   "start": 5.833333333333333,
+   "cap": "low",
+   "end": 6.933333333333334
+  },
+  {
+   "id": "kevin",
+   "start": 6.933333333333334,
+   "cap": "top",
+   "end": 9.833333333333334
+  },
+  {
+   "id": "grandma",
+   "start": 9.833333333333334,
+   "cap": "top",
+   "end": 12.166666666666666
+  },
+  {
+   "id": "legs",
+   "start": 12.166666666666666,
+   "cap": "top",
+   "end": 15.566666666666666
+  },
+  {
+   "id": "h2a",
+   "start": 15.566666666666666,
+   "cap": "top",
+   "end": 16.266666666666666
+  },
+  {
+   "id": "h2b",
+   "start": 16.266666666666666,
+   "cap": "top",
+   "end": 17
+  },
+  {
+   "id": "h2c",
+   "start": 17,
+   "cap": "top",
+   "end": 18.166666666666668
+  },
+  {
+   "id": "plugged",
+   "start": 18.166666666666668,
+   "cap": "top",
+   "end": 21.033333333333335
+  },
+  {
+   "id": "stretch",
+   "start": 21.033333333333335,
+   "cap": "top",
+   "end": 22.3
+  },
+  {
+   "id": "h3a",
+   "start": 22.3,
+   "cap": "top",
+   "end": 22.966666666666665
+  },
+  {
+   "id": "h3b",
+   "start": 22.966666666666665,
+   "cap": "top",
+   "end": 23.733333333333334
+  },
+  {
+   "id": "h3c",
+   "start": 23.733333333333334,
+   "cap": "top",
+   "end": 24.633333333333333
+  },
+  {
+   "id": "tape",
+   "start": 24.633333333333333,
+   "cap": "top",
+   "end": 26.766666666666666
+  },
+  {
+   "id": "charging",
+   "start": 26.766666666666666,
+   "cap": "low",
+   "end": 29.333333333333332
+  },
+  {
+   "id": "secret",
+   "start": 29.333333333333332,
+   "cap": "top",
+   "end": 31.5
+  },
+  {
+   "id": "legsCU",
+   "start": 31.5,
+   "cap": "top",
+   "end": 33.8
+  },
+  {
+   "id": "lineup",
+   "start": 33.8,
+   "cap": "top",
+   "end": 35.43333333333333
+  },
+  {
+   "id": "coach",
+   "start": 35.43333333333333,
+   "cap": "top",
+   "end": 36.766666666666666
+  },
+  {
+   "id": "class",
+   "start": 36.766666666666666,
+   "cap": "top",
+   "end": 39.266666666666666
+  },
+  {
+   "id": "unimpressed",
+   "start": 39.266666666666666,
+   "cap": "low",
+   "end": 40
+  }
+ ],
+ "T": {
+  "except": 3.51,
+  "sixty": 8.51,
+  "grandma": 9.95,
+  "heated": 10.91,
+  "so": 14.22,
+  "trained": 14.86,
+  "everyone3": 19.59,
+  "plugged": 20.07,
+  "i3": 21.19,
+  "finish": 25.9,
+  "the4": 26.86,
+  "charging": 27.98,
+  "asked": 30.26,
+  "i5": 31.62,
+  "legs": 32.66,
+  "now6": 34.05,
+  "h1": [
+   4.64,
+   5.38,
+   6.12
+  ],
+  "h2": [
+   15.88,
+   16.62,
+   17.36
+  ],
+  "h3": [
+   22.54,
+   23.28,
+   24.02
+  ],
+  "h4": [
+   36.97,
+   37.71,
+   38.45
+  ]
+ },
+ "lines": [
+  {
+   "i": 0,
+   "start": 0.15,
+   "end": 4.29,
+   "text": "In this town, everyone rides an electric scooter. Except me."
+  },
+  {
+   "i": 1,
+   "start": 7.09,
+   "end": 11.97,
+   "text": "Kevin's scooter does sixty miles an hour. Grandma's has heated seats."
+  },
+  {
+   "i": 2,
+   "start": 12.32,
+   "end": 15.48,
+   "text": "I had two legs. So I trained."
+  },
+  {
+   "i": 3,
+   "start": 18.33,
+   "end": 22.14,
+   "text": "On race day, everyone plugged in. I stretched."
+  },
+  {
+   "i": 4,
+   "start": 25.04,
+   "end": 28.53,
+   "text": "I crossed the finish line. The scooters were still charging."
+  },
+  {
+   "i": 5,
+   "start": 29.48,
+   "end": 33.39,
+   "text": "The mayor asked for my secret. I told him, legs."
+  },
+  {
+   "i": 6,
+   "start": 33.99,
+   "end": 36.37,
+   "text": "Now everyone wants my training program."
+  }
+ ],
+ "huss": [
+  {
+   "n": 1,
+   "start": 4.59,
+   "end": 6.69,
+   "beats": [
+    4.64,
+    5.38,
+    6.12
+   ]
+  },
+  {
+   "n": 2,
+   "start": 15.83,
+   "end": 17.93,
+   "beats": [
+    15.88,
+    16.62,
+    17.36
+   ]
+  },
+  {
+   "n": 3,
+   "start": 22.49,
+   "end": 24.59,
+   "beats": [
+    22.54,
+    23.28,
+    24.02
+   ]
+  },
+  {
+   "n": 4,
+   "start": 36.92,
+   "end": 39.02,
+   "beats": [
+    36.97,
+    37.71,
+    38.45
+   ]
+  }
+ ]
+}

@@ -1,0 +1,279 @@
+{
+ "cuts": [
+  {
+   "id": "town",
+   "start": 0,
+   "cap": "low",
+   "end": 3.2666666666666666
+  },
+  {
+   "id": "rockCU",
+   "start": 3.2666666666666666,
+   "cap": "top",
+   "end": 4.4
+  },
+  {
+   "id": "h1a",
+   "start": 4.4,
+   "cap": "top",
+   "end": 5.1
+  },
+  {
+   "id": "h1b",
+   "start": 5.1,
+   "cap": "top",
+   "end": 5.866666666666666
+  },
+  {
+   "id": "h1c",
+   "start": 5.866666666666666,
+   "cap": "low",
+   "end": 7.066666666666666
+  },
+  {
+   "id": "kevin",
+   "start": 7.066666666666666,
+   "cap": "top",
+   "end": 9.4
+  },
+  {
+   "id": "grandma",
+   "start": 9.4,
+   "cap": "top",
+   "end": 11.866666666666667
+  },
+  {
+   "id": "rockTalk",
+   "start": 11.866666666666667,
+   "cap": "top",
+   "end": 15.1
+  },
+  {
+   "id": "h2a",
+   "start": 15.1,
+   "cap": "top",
+   "end": 15.8
+  },
+  {
+   "id": "h2b",
+   "start": 15.8,
+   "cap": "top",
+   "end": 16.533333333333335
+  },
+  {
+   "id": "h2c",
+   "start": 16.533333333333335,
+   "cap": "top",
+   "end": 17.8
+  },
+  {
+   "id": "show",
+   "start": 17.8,
+   "cap": "top",
+   "end": 19.133333333333333
+  },
+  {
+   "id": "laugh",
+   "start": 19.133333333333333,
+   "cap": "top",
+   "end": 20.266666666666666
+  },
+  {
+   "id": "judge",
+   "start": 20.266666666666666,
+   "cap": "top",
+   "end": 22.7
+  },
+  {
+   "id": "h3a",
+   "start": 22.7,
+   "cap": "top",
+   "end": 23.366666666666667
+  },
+  {
+   "id": "h3b",
+   "start": 23.366666666666667,
+   "cap": "top",
+   "end": 24.133333333333333
+  },
+  {
+   "id": "h3c",
+   "start": 24.133333333333333,
+   "cap": "top",
+   "end": 25.033333333333335
+  },
+  {
+   "id": "chase",
+   "start": 25.033333333333335,
+   "cap": "top",
+   "end": 27.5
+  },
+  {
+   "id": "stayed",
+   "start": 27.5,
+   "cap": "top",
+   "end": 29.9
+  },
+  {
+   "id": "gold",
+   "start": 29.9,
+   "cap": "top",
+   "end": 31.8
+  },
+  {
+   "id": "blink",
+   "start": 31.8,
+   "cap": "top",
+   "end": 34.1
+  },
+  {
+   "id": "lineup",
+   "start": 34.1,
+   "cap": "top",
+   "end": 35.333333333333336
+  },
+  {
+   "id": "coach",
+   "start": 35.333333333333336,
+   "cap": "top",
+   "end": 36.7
+  },
+  {
+   "id": "class",
+   "start": 36.7,
+   "cap": "top",
+   "end": 39.13333333333333
+  },
+  {
+   "id": "unimpressed",
+   "start": 39.13333333333333,
+   "cap": "low",
+   "end": 40
+  }
+ ],
+ "T": {
+  "except": 3.4,
+  "sunglasses": 8.47,
+  "grandma": 9.51,
+  "bodyguard": 11.35,
+  "so": 13.69,
+  "trained": 14.25,
+  "everyone3": 19.22,
+  "laughed": 19.62,
+  "then": 20.42,
+  "stay": 21.7,
+  "chased": 26.24,
+  "my4": 27.6,
+  "stayed": 28.4,
+  "gold": 31.24,
+  "the5": 31.96,
+  "blink": 33,
+  "now6": 34.33,
+  "h1": [
+   4.66,
+   5.4,
+   6.14
+  ],
+  "h2": [
+   15.41,
+   16.15,
+   16.89
+  ],
+  "h3": [
+   22.94,
+   23.68,
+   24.42
+  ],
+  "h4": [
+   36.91,
+   37.65,
+   38.39
+  ]
+ },
+ "lines": [
+  {
+   "i": 0,
+   "start": 0.3,
+   "end": 4.21,
+   "text": "In this town, everyone has a fancy dog. Except me."
+  },
+  {
+   "i": 1,
+   "start": 7.21,
+   "end": 11.58,
+   "text": "Kevin's dog wears sunglasses. Grandma's dog has a bodyguard."
+  },
+  {
+   "i": 2,
+   "start": 12.03,
+   "end": 14.91,
+   "text": "I had a rock. So we trained."
+  },
+  {
+   "i": 3,
+   "start": 17.96,
+   "end": 22.19,
+   "text": "At the dog show, everyone laughed. Then the judge said, stay."
+  },
+  {
+   "i": 4,
+   "start": 25.54,
+   "end": 28.86,
+   "text": "The dogs chased a squirrel. My rock stayed."
+  },
+  {
+   "i": 5,
+   "start": 30.06,
+   "end": 33.47,
+   "text": "The mayor gave us gold. The rock didn't even blink."
+  },
+  {
+   "i": 6,
+   "start": 34.27,
+   "end": 36.21,
+   "text": "Now everyone wants a rock."
+  }
+ ],
+ "huss": [
+  {
+   "n": 1,
+   "start": 4.61,
+   "end": 6.71,
+   "beats": [
+    4.66,
+    5.4,
+    6.14
+   ]
+  },
+  {
+   "n": 2,
+   "start": 15.36,
+   "end": 17.46,
+   "beats": [
+    15.41,
+    16.15,
+    16.89
+   ]
+  },
+  {
+   "n": 3,
+   "start": 22.89,
+   "end": 24.99,
+   "beats": [
+    22.94,
+    23.68,
+    24.42
+   ]
+  },
+  {
+   "n": 4,
+   "start": 36.86,
+   "end": 38.96,
+   "beats": [
+    36.91,
+    37.65,
+    38.39
+   ]
+  }
+ ]
+}
