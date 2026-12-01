@@ -257,7 +257,7 @@ function heroRace(h, t) {
   } else if (t < RACE.tf) {
     P = runPose((x - START) / 1.9, 1); P.spine = [lerp(0.7, 0.22, smooth((t - RACE.t0) / 0.6)), 0, 0]; P.hair = [-0.7, 0, 0];
   } else { // through the tape, slowing, arms up
-    const d = t - RACE.tf; x = FINISH + RACE.v * 0.5 * (1 - Math.exp(-d * 2)) * 1.2;
+    const d = t - RACE.tf; x = FINISH + 2.6 * (1 - Math.exp(-d * 3));
     P = mix(runPose((x - START) / 1.9, Math.max(0, 1 - d * 1.5)), { ...stand(t), lSh: [-2.7, 0, 0.35], rSh: [-2.7, 0, -0.35], lEl: [-0.2, 0, 0], rEl: [-0.2, 0, 0] }, smooth(d / 0.6));
   }
   h.setPose(P); h.root.position.set(x, 0, LANE.hero); h.root.rotation.y = Math.PI / 2;
@@ -348,7 +348,7 @@ function tape({ makeStage }) {
   return { scene, camera: c, update(lt, t) {
     const x = heroRace(hero, t); faceT(hero, t > RACE.tf + 0.4 ? 'proud' : 'determined', t);
     fin.snap(easeOut(range(t, RACE.tf - 0.02, RACE.tf + 0.35)));
-    const lx = lerp(Math.min(x + 1.2, FINISH + 0.6), x - 0.3, smooth(range(t, RACE.tf, RACE.tf + 0.9)));
+    const lx = x + lerp(0.9, -0.2, smooth(range(t, RACE.tf - 0.2, RACE.tf + 0.6)));
     aim(c, [lx - 1.3, 1.35, 6.4], [lx, 1.1, 0.6], t, { hand: 0.5 });
     return { bloom: 0.5 };
   } };
@@ -401,14 +401,14 @@ function legsCU({ makeStage }) {
 }
 
 // ======================= 8. everyone wants the training program =======================
-const STU = [[-1.5, 0, 'c0'], [-0.5, 0, 'grandma'], [0.5, 0, 'kevin'], [1.5, 0, 'c1'], [-1.0, -1.1, 'c2'], [0.0, -1.1, 'c3'], [1.0, -1.1, 'c4'], [2.0, -1.1, 'c5']];
+const STU = [[-1.5, 0, 'c0'], [-0.5, 0, 'kevin'], [0.5, 0, 'grandma'], [1.5, 0, 'c1'], [-1.0, -1.1, 'c2'], [0.0, -1.1, 'c3'], [1.0, -1.1, 'c4'], [2.0, -1.1, 'c5']];
 function classScene(makeStage) {
   const s = stage(makeStage, 6); townSquare(s); shadowsAt(s, V(0, 0, 0.8), 5);
   const stu = STU.map(([x, z, who]) => { const ch = who[0] === 'c' ? makeCrowd(+who[1]) : makeCast(who, { rockets: false }); ch.root.position.set(x, 0, z); s.add(ch.root); ch.who = who; return ch; });
   // the scooters, parked in a row behind them
   for (let k = 0; k < 6; k++) { const sc = scooter([0x7b3fe0, 0xff7ad9, 0xff3b6b, 0x2fd27a, 0x1fb5ff, 0xffb21f][k], 0x9ff3ff, { seat: k === 1 }); sc.position.set(-2.4 + k * 0.95, 0, -2.6); sc.rotation.y = 0.25; s.add(sc); }
   const hero = makeCast('hero'); s.add(hero.root); hero.root.position.set(0.2, 0, 3.0); hero.root.rotation.y = Math.PI;
-  return { s, stu, hero, gma: stu[1] };
+  return { s, stu, hero, gma: stu[2] };
 }
 function lineup({ makeStage }) {
   const { s: scene, stu, hero } = classScene(makeStage); hero.root.visible = false; const c = cam(38);
@@ -435,20 +435,20 @@ const BOLT = T.h4[2] + 0.12;
 function classShot({ makeStage }) {
   const { s: scene, stu, hero, gma } = classScene(makeStage); const dust = dustCloud(16); scene.add(dust); const lines = speedLines(12, 9); scene.add(lines);
   const g0 = gma.root.position.clone();
-  const spawns = Array.from({ length: 16 }, (_, k) => [BOLT + k * 0.025, g0.x + 0.6 + k * 0.9, g0.z + 0.1 * (k % 3), -1, 0.3 * ((k % 3) - 1)]);
+  const spawns = Array.from({ length: 16 }, (_, k) => [BOLT + 0.05 + k * 0.03, g0.x + 0.3 + k * 0.8, g0.z + 1.1 + 0.1 * (k % 3), -1, 0.3 * ((k % 3) - 1)]);
   const c = cam(42);
   const knee = (t, b) => { const u = range(t, b - 0.05, b + 0.35); return Math.sin(Math.PI * u); };
   return { scene, camera: c, update(lt, t) {
     stu.forEach((q, i) => {
       faceToward(q, 0.2, 3.0); let P = coach(t + i);
       for (const [k, b] of T.h4.entries()) { const kn = knee(t, b + (i % 3) * 0.02); if (kn > 0) { P = grounded({ ...P, [k % 2 ? 'rHip' : 'lHip']: [-1.3 * kn, 0, 0.05], [k % 2 ? 'rKn' : 'lKn']: [1.6 * kn, 0, 0], lSh: [k % 2 ? -0.8 * kn : 0.6 * kn, 0, 0.15], rSh: [k % 2 ? 0.6 * kn : -0.8 * kn, 0, -0.15], lEl: [-1.4, 0, 0], rEl: [-1.4, 0, 0] }); P.drop = 0; } }
-      if (q === gma && t > BOLT) { const d = t - BOLT; q.root.rotation.y = Math.PI / 2; q.root.position.set(g0.x + 26 * d * d / (d + 0.08), 0, g0.z); P = runPose(d * 26 / 1.2, 1); P.spine = [0.45, 0, 0]; P.hair = [-1, 0, 0]; }
+      if (q === gma && t > BOLT) { const d = t - BOLT; q.root.rotation.y = lerp(0.6, Math.PI / 2, smooth(d / 0.15)); q.root.position.set(g0.x + 12 * d * d / (d + 0.15), 0, g0.z + 1.1 * smooth(d / 0.2)); P = runPose(d * 12 / 1.0, 1); P.spine = [0.45, 0, 0]; P.hair = [-1, 0, 0]; }
       q.setPose(P);
       const shocked = t > BOLT + 0.15 && q !== gma;
       if (shocked) { q.root.rotation.y = Math.atan2(6 - q.root.position.x, 0); }
       faceT(q, q === gma ? (t > BOLT ? 'determined' : 'determined') : shocked ? 'shock' : 'determined', t + i, [shocked ? 0.8 : 0, 0]);
     });
-    dust.update(t, spawns); lines.visible = t > BOLT && t < BOLT + 0.5; lines.position.set(g0.x + 2, 0, g0.z); lines.update(t, 2.4);
+    dust.update(t, spawns); lines.visible = t > BOLT && t < BOLT + 0.5; lines.position.set(g0.x + 2, 0, g0.z + 1.1); lines.update(t, 2.4);
     let P = coach(t);
     for (const [k, b] of T.h4.entries()) { const kn = knee(t, b - 0.02); if (kn > 0 && t < BOLT) P = grounded({ ...P, [k % 2 ? 'rHip' : 'lHip']: [-1.3 * kn, 0, 0.05], [k % 2 ? 'rKn' : 'lKn']: [1.6 * kn, 0, 0], lSh: [-0.8 * kn, 0, 0.15], rSh: [-0.8 * kn, 0, -0.15] }); }
     hero.setPose(P); faceT(hero, t > BOLT + 0.2 ? 'shock' : 'determined', t, [t > BOLT + 0.2 ? -0.7 : 0, 0]);
