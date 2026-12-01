@@ -305,7 +305,7 @@ function laughShot({ makeStage }) {
   const S = showScene(makeStage); S.sq.visible = false; const c = cam(36);
   return { scene: S.scene, camera: c, update(lt, t) {
     const lg = smooth(range(t, T.laughed - 0.35, T.laughed - 0.1));
-    showUpdate(S, t, { laughing: lg }); S.P.forEach(p => { if (lg > 0.3) faceToward(p.ch, HX, ROWZ + 1.5); });
+    showUpdate(S, t, { laughing: lg }); S.P.forEach(p => { const r0 = p.ch.root.rotation.y; faceToward(p.ch, HX, ROWZ + 1.5); p.ch.root.rotation.y = lerp(r0, p.ch.root.rotation.y, smooth(range(t, T.laughed - 0.45, T.laughed - 0.05))); });
     heroRock(S, t, 'neutral'); S.r.look(0, 0, t);
     S.judge.setPose(stand(t)); S.bg.setPose({ ...stand(t), lSh: [-0.9, 0, 0.6], rSh: [-0.9, 0, -0.6], lEl: [-1.7, -0.6, 0], rEl: [-1.7, 0.6, 0] }); faceT(S.bg, 'unimpressed', t);
     aim(c, [-2.2, 1.35, 2.6], [-4.0, 1.05, ROWZ], t, { hand: 0.6 });
@@ -331,7 +331,7 @@ function h3a({ makeStage }) { // the dogs sit, trembling with the effort of stay
   return { scene: S.scene, camera: c, update(lt, t) {
     showUpdate(S, t, { sitting: 1 }); S.P.forEach(p => p.d.pose({ sit: 1, t: t + p.i, tremble: 2, wag: 1, earUp: 0.5 })); heroRock(S, t, 'determined'); S.r.look(0, 0, t);
     S.judge.setPose({ ...stand(t), rSh: [-1.55, 0, -0.1], rWr: [-1.4, 0, 0] });
-    aim(c, [-2.5, 0.6, 1.2], [-4.2, 0.45, ROWZ + 0.75], t, { kickBeats: [T.h3[0]], kickAmp: 0.8 });
+    aim(c, [-2.0, 1.0, 2.6], [-4.0, 0.5, ROWZ + 0.6], t, { kickBeats: [T.h3[0]], kickAmp: 0.8 });
     return { bloom: 0.45 };
   } };
 }

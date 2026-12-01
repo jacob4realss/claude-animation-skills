@@ -14,9 +14,9 @@ const {T, cuts} = timeline(B as any) as {T: any; cuts: {id: string; start: numbe
 const SAFE = {left: 70, right: 170};
 // caption band per shot, measured on the rendered frames (y of the top of the text block, 1080x1920)
 const Y: Record<string, number> = {top: 300, low: 1190};
-const YOVER: Record<string, number> = {};
+const YOVER: Record<string, number> = {grandma: 1190, rockTalk: 1150, laugh: 1190, judge: 1190, lineup: 1190, coach: 1190};
 // HUSS! placement per shot where the default band would cover a head (y, x offset, scale)
-const HPOS: Record<string, {y: number; x: number; s: number}> = {};
+const HPOS: Record<string, {y: number; x: number; s: number}> = {h2a: {y: 760, x: 190, s: 0.8}, h2b: {y: 760, x: 190, s: 0.8}, h2c: {y: 760, x: 190, s: 0.8}, class: {y: 1290, x: 0, s: 0.85}};
 const cutAt = (t: number) => cuts.find(c => t >= c.start && t < c.end) || cuts[cuts.length - 1];
 const capY = (t: number) => { const c = cuts.find(c => t >= c.start && t < c.end) || cuts[cuts.length - 1]; return YOVER[c.id] ?? Y[c.cap]; };
 
