@@ -168,9 +168,9 @@ groove(hang1, T['stadium'] - 0.45, g=1.0, drums=0.7, mel=True)
 # punchline dip: music out, only crickets, then the ceremony fanfare
 fan0 = CUT['silver']['start']
 for i, (ms, d) in enumerate([([65, 69, 72], 1.0), ([65, 70, 74], 0.6), ([67, 72, 76], 0.6), ([65, 69, 72, 77], 1.4)]):
-    place(music, brass(ms, d, .35), fan0 + 0.15 + sum([1.0, 0.6, 0.6, 1.4][:i]))
+    place(music, brass(ms, d, .2), fan0 + 0.15 + sum([1.0, 0.6, 0.6, 1.4][:i]))
 place(music, timpani(41, .9), CUT['reveal1st']['start'] + 0.04)
-place(music, brass([65, 69, 72, 77], 2.0, .38), CUT['reveal1st']['start'] + 0.04)
+place(music, brass([65, 69, 72, 77], 2.0, .2), CUT['reveal1st']['start'] + 0.04)
 # training program: groove back, stops dead on the slipper to the face
 groove(CUT['lineup']['start'], CUT['class']['start'], g=1.0, drums=0.5)
 groove(CUT['class']['start'], T['h4'][2] + 0.5, g=1.0, drums=0.8, mel=False)
@@ -187,7 +187,7 @@ place(sfx, whoosh(.25, .25), b[2] - 0.02)
 # 3. Kevin's rockets, Grandma's subscription
 ign = T['boosters'] - 0.55
 place(sfx, squeak(.6, 2600), ign - 0.42); place(sfx, squeak(.6, 2900), ign - 0.18)
-place(sfx, rocket(CUT['kevin']['end'] - ign - 0.05, .5), ign + 0.02)
+place(sfx, rocket(CUT['kevin']['end'] - ign - 0.05, .3), ign + 0.02)
 gs = CUT['grandma']['start']; tap1 = gs + 0.35; tap2 = tap1 + 0.3; on = tap2 + 0.15; d0 = T['subscription'] - 0.05; d1 = d0 + 0.45
 place(sfx, squeak(.5, 2000), tap1); place(sfx, squeak(.5, 2100), tap2)
 place(sfx, sweep(500, 1400, .28) * env(int(.28 * SR), .01, .08) * .3, on)
@@ -229,7 +229,7 @@ TL_LAND = s
 place(sfx, whumpf(1.0), TL_LAND)
 place(sfx, cricket(CUT['silver']['start'] - T['stadium'] - 0.1, .6), T['stadium'] + 0.2)
 # 7. ceremony: the trophy ding on the reveal, a sparkle on "gold"
-place(sfx, ding(1.0), CUT['reveal1st']['start'] + 0.06)
+place(sfx, ding(.75), CUT['reveal1st']['start'] + 0.06)
 place(sfx, sparkle(.6), T['gold'] - 0.02)
 for k in range(6): place(sfx, clap(.25), CUT['reveal1st']['start'] + 0.4 + k * 0.62)  # the mayor's slow applause
 # 8. the class: hops land soft, Kevin's slippers to the face

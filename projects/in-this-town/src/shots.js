@@ -443,7 +443,7 @@ function silver({ makeStage }) {
     faceT(hero, side > 0.5 ? 'unimpressed' : 'proud', t, [-0.9 * side, 0]);
     mayor.setPose(clap(t, 1.6)); faceT(mayor, 'proud', t);
     const k = easeInOut(range(lt, 0, 2));
-    aim(c, [POD.x - 1.05, lerp(1.75, 1.85, k), POD.z + lerp(3.6, 3.1, k)], [POD.x - 1.22, 1.55, POD.z], t, { hand: 0.5 });
+    aim(c, [POD.x - 1.05, lerp(1.9, 1.95, k), POD.z + lerp(4.0, 3.6, k)], [POD.x - 1.22, 1.68, POD.z], t, { hand: 0.5 });
     return { bloom: 0.5, dof: dofAt(c, V(POD.x - 1.25, 1.6, POD.z), 0.003, 0.008) };
   } };
 }
