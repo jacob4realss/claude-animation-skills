@@ -14,7 +14,10 @@ const {T, cuts} = timeline(B as any) as {T: any; cuts: {id: string; start: numbe
 const SAFE = {left: 70, right: 170};
 // caption band per shot, measured on the rendered frames (y of the top of the text block, 1080x1920)
 const Y: Record<string, number> = {top: 300, low: 1190};
-const YOVER: Record<string, number> = {};
+const YOVER: Record<string, number> = {kevin: 640, examine: 1150, laugh: 1190, silver: 1190, reveal1st: 230, lineup: 1190, coach: 1190};
+// HUSS! placement per shot where the default band would cover a head (y, x offset, scale)
+const HPOS: Record<string, {y: number; x: number; s: number}> = {h2a: {y: 770, x: 190, s: 0.8}, h2b: {y: 770, x: 190, s: 0.8}, class: {y: 1290, x: 0, s: 0.85}};
+const cutAt = (t: number) => cuts.find(c => t >= c.start && t < c.end) || cuts[cuts.length - 1];
 const capY = (t: number) => { const c = cuts.find(c => t >= c.start && t < c.end) || cuts[cuts.length - 1]; return YOVER[c.id] ?? Y[c.cap]; };
 
 // short phrase groups (max two lines), spelled from the script; yellow = emphasis
@@ -68,12 +71,14 @@ const Huss: React.FC = () => {
   if (k < 0) return null;
   const b = HUSS[k], n = k % 3;
   const pop = spring({frame: frame - Math.round((b - 0.03) * FPS), fps: FPS, config: {damping: 9, stiffness: 320}});
-  const y = capY(b) + (capY(b) < 900 ? 0 : -30);
-  const x = [-150, 0, 150][n];
+  const hp = HPOS[cutAt(b).id];
+  const y = hp ? hp.y : capY(b) + (capY(b) < 900 ? 0 : -30);
+  const x = hp ? hp.x : [-150, 0, 150][n];
+  const sc = hp ? hp.s : 1;
   return (
     <div style={{position: 'absolute', left: SAFE.left, right: SAFE.right, top: y, display: 'flex', justifyContent: 'center'}}>
       <div style={{fontFamily: 'Inter Tight', fontWeight: 800, fontSize: 150, color: '#ffd83a', WebkitTextStroke: '14px #141018', paintOrder: 'stroke fill',
-        textShadow: '0 10px 0 rgba(0,0,0,.35)', translate: `${x}px 0px`, rotate: `${[-6, 4, -3][n]}deg`, scale: String(interpolate(pop, [0, 1], [0.4, 1 + 0.12 * n]))}}>HUSS!</div>
+        textShadow: '0 10px 0 rgba(0,0,0,.35)', translate: `${x}px 0px`, rotate: `${[-6, 4, -3][n]}deg`, scale: String(interpolate(pop, [0, 1], [0.4, (1 + 0.12 * n) * sc]))}}>HUSS!</div>
     </div>
   );
 };

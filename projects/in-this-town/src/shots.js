@@ -253,7 +253,7 @@ function grandma({ makeStage }) {
 // ======================= 4. "I had slippers. So I practiced." =======================
 function examineShot({ makeStage }) {
   const scene = yard(makeStage); const hero = makeCast('hero'); scene.add(hero.root);
-  const b = brick(); b.rotation.y = Math.PI / 2; b.position.set(0.25, 0.065, 0); scene.add(b);
+  const b = brick(); b.rotation.y = Math.PI / 2; b.position.set(0.1, 0.065, 0); scene.add(b);
   const c = cam(36);
   const t0 = T.practiced + 0.22;
   return { scene, camera: c, update(lt, t) {
@@ -263,11 +263,11 @@ function examineShot({ makeStage }) {
     const jp = jump(t, { t0, T: 0.46, H: 0.3, crouch: 0.22, tuck: 0.7, base: P });
     hero.setPose(jp.pose);
     const u = clamp((t - t0) / 0.46);
-    hero.root.position.set(lerp(-0.45, 0.85, smooth(u)), jp.y, 0);
+    hero.root.position.set(lerp(-0.5, 0.6, u), jp.y, 0);
     hero.root.rotation.y = lerp(0.9, Math.PI / 2, smooth(range(t, T.so, T.so + 0.4)));
     faceT(hero, ex > 0.3 ? 'think' : t < T.so ? 'neutral' : 'determined', t, [0, ex > 0.3 ? 0.9 : 0]);
     const k = easeInOut(range(lt, 0, 3.2));
-    aim(c, [lerp(0.3, 0.9, k), lerp(1.15, 1.05, k), lerp(4.0, 4.4, k)], [lerp(-0.4, 0.2, k), 0.9, 0], t, { kickBeats: [t0], kickAmp: 0.4 });
+    aim(c, [lerp(-0.1, 0.25, k), 1.05, lerp(4.3, 4.6, k)], [lerp(-0.3, 0.22, k), 0.9, 0], t, { kickBeats: [t0], kickAmp: 0.4 });
     return { bloom: 0.4 };
   } };
 }
@@ -353,7 +353,7 @@ function lookupShot({ makeStage }) {
     const p = heroComp(hero, t);
     const up = smooth(range(t, CUT.lookup.start + 0.05, CUT.lookup.end + 0.2));
     F.everyone.forEach((q, i) => { faceToward(q, p.x + 1, 0); const P = lookUp(t + i, up * 0.8); q.setPose(i === 0 ? mix(laugh(t), P, smooth(range(t, CUT.lookup.start, CUT.lookup.start + 0.25))) : P); faceT(q, up > 0.3 ? 'awe' : 'neutral', t + i, [0.4, -up]); });
-    aim(c, [-4.0, 1.2, 0.9], [-4.3, 1.55, -2.6], t, { hand: 0.6 });
+    aim(c, [-5.3, 1.3, 1.5], [-5.0, 1.55, -2.6], t, { hand: 0.6 });
     return { bloom: 0.45, dof: dofAt(c, V(-4, 1.5, -2.5), 0.003, 0.008) };
   } };
 }
@@ -373,7 +373,7 @@ function h3b({ makeStage }) {
   const c = cam(46);
   return { scene, camera: c, update(lt, t) {
     const p = heroComp(hero, t); faceT(hero, 'determined', t, [0.3, 0.6]);
-    aim(c, [-0.55, 0.45, 3.5], [0.25, 2.55 + (p.y - 2.6) * 0.4, 0], t, { kickBeats: [T.h3[1]], kickAmp: 0.8 });
+    aim(c, [-0.75, 0.6, 4.6], [0.3, 2.85 + (p.y - 2.6) * 0.6, 0], t, { kickBeats: [T.h3[1]], kickAmp: 0.8 });
     return { bloom: 0.5 };
   } };
 }
@@ -418,7 +418,7 @@ function stunned({ makeStage }) {
   return { scene, camera: c, update(lt, t) {
     F.everyone.forEach((q, i) => { q.root.rotation.y = Math.PI / 2 - 0.55; const P = lookUp(0.3 + i * 0.1, 0.9); P.lSh = [-0.8, 0, 0.5]; P.rSh = [-0.8, 0, -0.5]; P.lEl = [-1.2, 0, 0]; P.rEl = [-1.2, 0, 0]; q.setPose(P); faceT(q, i % 2 ? 'shock' : 'awe', t + i, [0.6, -0.8]); });
     const k = easeOut(range(lt, 0, 1.2));
-    aim(c, [lerp(-2.6, -2.9, k), 1.45, lerp(1.9, 1.4, k)], [-3.95, 1.5, -2.5], t, { hand: 0.3 });
+    aim(c, [lerp(-2.7, -3.0, k), 1.6, lerp(2.4, 1.9, k)], [-4.0, 1.6, -2.5], t, { hand: 0.3 });
     return { bloom: 0.45 };
   } };
 }
@@ -521,10 +521,10 @@ function classShot({ makeStage }) {
       shoe.visible = false; s.visible = true;
       const foot = V(kev.root.position.x + (k ? -0.12 : 0.12), 0.1, kev.root.position.z);
       if (t < t2) { const u = (t - t1) / (t2 - t1); s.position.lerpVectors(foot, face, u); s.position.y += Math.sin(Math.PI * u) * 1.1; s.rotation.set(-u * 8, 0.3 * k, u * 2); }
-      else { const r = t - t2; s.position.copy(face).add(V((k ? -0.06 : 0.06), 0.05 - Math.min(r, 0.4) * 1.5 - (r > 0.4 ? (r - 0.4) * 2 : 0), 0.05 + r * 0.2)); s.position.y = Math.max(0.08, s.position.y); s.rotation.set(-Math.PI / 2 - 0.2 + r * 3, 0.3 * k, 0.4); }
+      else { const r = t - t2, hold = Math.max(0, r - 0.22); s.position.copy(face).add(V((k ? -0.07 : 0.07), 0.05 - hold * hold * 9, 0.04 + hold * 0.3)); s.position.y = Math.max(0.08, s.position.y); s.rotation.set(-Math.PI / 2 - 0.2 + r * 3, 0.3 * k, 0.4); }
     });
     const k = easeInOut(range(lt, 0, 2.4));
-    aim(c, [lerp(1.35, 1.2, k), 1.95, lerp(5.6, 5.2, k)], [lerp(0.35, 0.4, k), 0.95, lerp(0.2, 0.3, k)], t, { kickBeats: T.h4, kickAmp: 0.6 });
+    aim(c, [lerp(2.1, 1.9, k), 2.0, lerp(5.9, 5.4, k)], [lerp(0.55, 0.55, k), 1.05, lerp(0.2, 0.3, k)], t, { kickBeats: T.h4, kickAmp: 0.6 });
     return { bloom: 0.45 };
   } };
 }
