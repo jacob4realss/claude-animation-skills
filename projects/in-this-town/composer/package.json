@@ -1,0 +1,1 @@
+{"name":"wib2-composer","private":true,"type":"module","scripts":{"studio":"remotion studio","render":"remotion render"},"dependencies":{"@remotion/cli":"^4.0.547","@remotion/fonts":"^4.0.547","@remotion/google-fonts":"^4.0.547","@remotion/media":"^4.0.547","react":"^18.3.1","react-dom":"^18.3.1","remotion":"^4.0.547"}}
