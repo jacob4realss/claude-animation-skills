@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const [src, png, scale, pdf] = process.argv.slice(2);
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1200, height: 1600 }, deviceScaleFactor: Number(scale || 1) });
+await p.goto('file://' + src, { waitUntil: 'networkidle' });
+await p.evaluate(() => document.fonts.ready);
+await p.waitForTimeout(400);
+console.log(await p.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).join(', ')));
+await p.screenshot({ path: png, clip: { x: 0, y: 0, width: 1200, height: 1600 } });
+if (pdf) await p.pdf({ path: pdf, width: '18in', height: '24in', printBackground: true, pageRanges: '1', scale: 18 * 96 / 1200 });
+await b.close();
