@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeHuman, standArmor } from './human.js';
 import { gunArm, bullet, sword, shield, mace, arrow, bow, stand, glowSprite, sparks, streak, rippleOverlay } from './props.js';
 import { materials } from './materials.js';
-import { kf, lerp, smooth, easeOut, easeIn, easeInOut, range, clamp, V, cam, place, shake, ikArm } from './anim.js';
+import { kf, lerp, smooth, easeOut, easeIn, easeInOut, range, clamp, V, cam, place, shake, ikArm, spring, kick, EASE } from './anim.js';
 
 export const DURATION = 29.49;
 
@@ -40,6 +40,7 @@ function standPose(h, t, extra = {}) {
   const p = { ...STAND, ...extra };
   p.chest = [idle(t) + (extra.chest?.[0] || 0), extra.chest?.[1] || 0, extra.chest?.[2] || 0];
   h.setPose(p);
+  h.live(t, 0, { breathe: false });   // blinks now and then (the chest above already breathes)
 }
 
 // ============ SHOT 1: gun fires at man in steel vest ============
@@ -69,8 +70,9 @@ function shot1({ makeStage }) {
       flash.position.copy(muzzle).addScaledVector(dir, 0.03); flash.scale.setScalar(0.06 + 0.12 * f); flash.material.opacity = f;
       flash2.position.copy(muzzle).addScaledVector(dir, 0.01); flash2.scale.setScalar(0.08 * f + 0.001); flash2.material.opacity = f;
       light.position.copy(muzzle); light.intensity = 6 * f;
-      // recoil
-      arm.position.copy(gunPos).addScaledVector(dir, -0.02 * f);
+      // recoil: a spring kick back along the barrel and a little muzzle flip, ringing out (Motion)
+      arm.position.copy(gunPos).addScaledVector(dir, -kick(t, 0.75, { stiffness: 420, damping: 17 }));
+      arm.rotation.z = Math.asin(dir.y) + kick(t, 2.4, { stiffness: 380, damping: 15 });
       // slow-motion bullet
       const d = 0.12 + t * 0.2;
       b.position.copy(muzzle).addScaledVector(dir, d);
@@ -148,14 +150,16 @@ function shot3({ makeStage }) {
   const scene = makeStage({ shadowSize: 3.5, sunDir: [-2, 6, 5] });
   const man = makeHuman('chainmail'); man.root.position.set(-0.22, 0, 0); scene.add(man.root);
   const kn = makeHuman('knight'); kn.root.position.set(0.36, 0, 1.0); kn.root.rotation.y = Math.PI + 0.5; scene.add(kn.root);
-  const sw = sword(); kn.j.rWr.add(sw); sw.position.set(0, -0.07, 0.0); sw.rotation.x = Math.PI / 2;
+  const sw = sword(); kn.j.rWr.add(sw); sw.position.copy(kn.grip('r')); sw.rotation.x = Math.PI / 2;   // handle through the closed fist
   const sh = shield(); kn.j.chest.add(sh); sh.position.set(0.24, -0.08, 0.24); sh.rotation.set(0.08, 0.55, 0.05); sh.scale.setScalar(0.88);
   const c = cam(40);
   return {
     scene, camera: c,
     update(t) {
-      man.setPose({ ...STAND, chest: [idle(t), 0, 0], neck: [0, -0.1, 0], lHip: [0, 0, 0.12], rHip: [0, 0, -0.12], lAn: [0, 0, -0.12], rAn: [0, 0, 0.12] });
-      handsOnHips(man);
+      // the blow lands at 1.75: he rocks back on a spring and settles
+      const jolt = kick(t - 1.75, 3.2, { stiffness: 160, damping: 11 });
+      man.setPose({ ...STAND, chest: [idle(t) - jolt * 0.6, jolt * 0.5, 0], spine: [-jolt * 0.3, 0, 0], neck: [-jolt * 0.5, -0.1, 0], head: [-jolt * 0.4, 0, 0], lHip: [0, 0, 0.12], rHip: [0, 0, -0.12], lAn: [0, 0, -0.12], rAn: [0, 0, 0.12] });
+      handsOnHips(man); man.live(t, 1, { breathe: false });
       // knight: lunge + overhead diagonal swing (hit ~t=1.75)
       const sw1 = easeIn(range(t, 0.9, 1.75));
       const back = smooth(range(t, 0, 0.9));
@@ -166,11 +170,14 @@ function shot3({ makeStage }) {
         lSh: [-0.35, 0.1, 0.2], lEl: [-1.35, 0, 0],
         lHip: [-0.45, 0, 0.12], lKn: [0.5, 0, 0], lAn: [-0.05, 0, 0],
         rHip: [0.35, 0, -0.1], rKn: [0.25, 0, 0], rAn: [-0.25, 0, 0],
+        rFist: 1, lFist: 0.55,
       });
       kn.root.updateMatrixWorld(true);
       // sword hand path (knight local), blade direction hint (world)
-      const H = kf(t, [[0, [-0.25, 1.75, -0.15]], [0.9, [-0.32, 1.95, -0.25]], [1.75, [0.05, 1.25, 0.55]], [2.5, [0.18, 1.05, 0.5]]], easeInOut);
-      const B = kf(t, [[0, [0.3, 0.6, -1]], [0.9, [0.4, 0.2, -1]], [1.75, [0.75, -0.25, 0.6]], [2.5, [0.85, -0.4, 0.3]]], easeInOut);
+      // wind up, gather speed right into the hit, then a soft follow-through (Motion curves)
+      const swingEase = [easeInOut, EASE.strike, EASE.settle];
+      const H = kf(t, [[0, [-0.25, 1.75, -0.15]], [0.9, [-0.32, 1.95, -0.25]], [1.75, [0.05, 1.25, 0.55]], [2.5, [0.18, 1.05, 0.5]]], swingEase);
+      const B = kf(t, [[0, [0.3, 0.6, -1]], [0.9, [0.4, 0.2, -1]], [1.75, [0.75, -0.25, 0.6]], [2.5, [0.85, -0.4, 0.3]]], swingEase);
       const T = kn.root.localToWorld(V(...H));
       const hint = V(...B).applyQuaternion(kn.root.quaternion);
       ikArm(kn, 'r', T, kn.root.localToWorld(V(-0.7, 1.0, -0.6)), hint);
@@ -194,7 +201,7 @@ function shot4({ makeStage }) {
     scene, camera: c,
     update(t) {
       man.setPose({ ...STAND, chest: [idle(t), 0, 0], neck: [0.05, 0.35, 0], head: [0.05, 0.25, 0] });
-      handsOnHips(man);
+      handsOnHips(man); man.live(t + 9, 1, { breathe: false });
       // blade comes in from the right, scraping right-to-left across the chest
       const k = easeOut(range(t, 0.0, 1.6));
       const x = lerp(0.62, -0.05, k);
@@ -239,7 +246,7 @@ function shot5({ makeStage }) {
     scene, camera: c,
     update(t) {
       const it = t - TH;
-      const recoil = it > 0 ? Math.sin(Math.min(it, 0.5) / 0.5 * Math.PI * 0.5) : 0;
+      const recoil = spring(it, { from: 0, to: 0.8, velocity: 9, stiffness: 140, damping: 13 });   // thrown back, overshoots, settles
       const look = smooth(range(t, 0.6, 1.4));
       standPose(man, t, {
         spine: [-0.1 * recoil, 0.08 * recoil, 0], chest: [-0.12 * recoil, 0.15 * recoil, 0],
@@ -248,7 +255,7 @@ function shot5({ makeStage }) {
       });
       man.setMouth(it > 0 ? smooth(range(it, 0.05, 0.35)) * 0.9 : 0);
       // swing: wind-up behind, accelerate in, bounce back a little
-      const sw = it < 0 ? easeIn(range(t, 0.5, TH)) : 1 - 0.18 * Math.sin(Math.min(it, 0.6) / 0.6 * Math.PI * 0.6);
+      const sw = it < 0 ? easeIn(range(t, 0.5, TH)) : 1 - spring(it, { from: 0, to: 0.16, velocity: 2.4, stiffness: 90, damping: 11 });
       piv.rotation.set(0, yawHit - 1.75 * (1 - sw), 0.12 * (1 - sw));
       rp.material.uniforms.uCenter.value.copy(man.armor.plate.worldToLocal(hit.point.clone()));
       rp.material.uniforms.uAmp.value = it > 0 ? Math.min(1, it * 6) : 0;
@@ -297,12 +304,12 @@ function shot7({ makeStage }) {
   const aDir = V(0.371, 0, -0.928);
   const ar = makeHuman('archer'); ar.root.position.set(0.1 - aDir.x * 5.2, 0, -0.4 - aDir.z * 5.2); ar.root.rotation.y = Math.atan2(aDir.x, aDir.z) - 0.25; scene.add(ar.root);
   const AP = ar.root.position;
-  const bw = bow(); ar.j.lWr.add(bw); bw.position.set(0, -0.065, 0); bw.rotation.set(Math.PI / 2, 0, 0.12);
+  const bw = bow(); ar.j.lWr.add(bw); bw.position.copy(ar.grip('l')); bw.rotation.set(Math.PI / 2, 0, 0.12);   // bow hand closed round the grip
   const arw = arrow(); scene.add(arw);
   const c = cam(52);
   const TR = 1.6; // release
   const chestTarget = V(0.18, 1.42, -0.2);
-  let relPos = null, relDir = null;
+  let relPos = null, relDir = null, anchor = null;
   return {
     scene, camera: c,
     update(t) {
@@ -313,11 +320,14 @@ function shot7({ makeStage }) {
         lHip: [0.05, 0, 0.12], rHip: [-0.05, 0, -0.1], lKn: [0.05, 0, 0], rKn: [0.05, 0, 0],
         spine: [0, -0.15, 0], chest: [0, -0.35, -0.04], neck: [0.05, 0.4, 0], head: [0.1, 0.12, 0.05],
         lSh: [-1.48, 0, 0.12], lEl: [-0.08, 0, 0], drop: -0.02,
+        lFist: 1, rFist: t < TR ? 0.6 : lerp(0.6, 0.25, Math.min(1, (t - TR) * 5)),   // string fingers hooked, then open on the release
       });
       bw.update(draw);
       ar.root.updateMatrixWorld(true);
       const nock = bw.localToWorld(bw.nock.clone());
-      const handT = t < TR ? nock.clone() : nock.clone().add(V(0.05, 0.02, 0.12).multiplyScalar(Math.min(1, (t - TR) * 3)));
+      // the string hand stays at the anchor when the string goes, then follows through backwards
+      if (t < TR) anchor = nock.clone();
+      const handT = t < TR ? nock.clone() : anchor.clone().add(V(0.05, 0.02, 0.12).multiplyScalar(easeOut(Math.min(1, (t - TR) * 3))));
       ikArm(ar, 'r', handT.add(V(0, -0.02, 0)), ar.root.localToWorld(V(-0.4, 1.45, -0.6)), V(0, 0, -1).applyQuaternion(ar.root.quaternion));
       // arrow
       if (t < TR) {

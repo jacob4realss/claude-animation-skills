@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SHOTS, CAPTIONS, DURATION, FADES } from './shots.js';
+import { loadPeople } from './bodymesh.js';
 
 const W = 720, H = 1280;
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -112,10 +113,60 @@ function getShot(i) {
   return built.get(i);
 }
 
+// ---------- motion blur ----------
+// A film camera's shutter is open for part of each frame, so anything moving fast is smeared along
+// its path instead of jumping from frame to frame. renderAt(t, { blur: n }) renders n sub-frames
+// across a 180° shutter (half a frame, centred on t) and averages them.
+const fbTex = new THREE.FramebufferTexture(W, H);
+const accRT = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthBuffer: false });
+const quadMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, k: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb * k, 1.0); }',
+  depthTest: false, depthWrite: false,
+});
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quadMat); quad.frustumCulled = false;
+const quadScene = new THREE.Scene(); quadScene.add(quad);
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+function blit(map, k, target, add) {
+  quadMat.uniforms.map.value = map; quadMat.uniforms.k.value = k;
+  quadMat.blending = add ? THREE.CustomBlending : THREE.NoBlending;
+  quadMat.blendSrc = THREE.OneFactor; quadMat.blendDst = THREE.OneFactor; quadMat.blendEquation = THREE.AddEquation;
+  const tm = renderer.toneMapping, ac = renderer.autoClear;
+  renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false;   // add onto what is there
+  renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); renderer.setRenderTarget(null);
+  renderer.toneMapping = tm; renderer.autoClear = ac;
+}
+
 window.DURATION = DURATION;
-window.renderAt = (t) => {
+window.renderAt = (t, { blur = 1, shutter = 0.5, fps = 30 } = {}) => {
   let idx = SHOTS.findIndex(s => t >= s.start && t < s.end);
   if (idx < 0) idx = SHOTS.length - 1;
+  const def = SHOTS[idx];
+  if (blur > 1) {
+    // sub-frames stay inside this shot, so a cut is never smeared
+    const lo = def.start, hi = Math.min(def.end, DURATION) - 1e-4;
+    renderer.setRenderTarget(accRT); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.setRenderTarget(null);
+    for (let i = 0; i < blur; i++) {
+      const ts = clamp(t + ((i + 0.5) / blur - 0.5) * shutter / fps, lo, hi);
+      drawFrame(idx, ts, t);
+      renderer.copyFramebufferToTexture(fbTex);
+      blit(fbTex, 1 / blur, accRT, true);
+    }
+    blit(accRT.texture, 1, null, false);
+  } else drawFrame(idx, t, t);
+  // captions + fades
+  const c = CAPTIONS.filter(c => t >= c[0]).pop();
+  capEl.textContent = c && (c[2] == null || t < c[2]) ? c[1] : '';
+  let f = 0;
+  for (const [a, b, c2, d] of FADES) if (t >= a && t < d) f = Math.max(f, t < b ? (t - a) / (b - a) : t < c2 ? 1 : (d - t) / (d - c2));
+  fadeEl.style.opacity = f;
+  hud.textContent = `t=${t.toFixed(2)} shot ${idx}`;
+  return idx;
+};
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// one image of shot idx at time t (grain is keyed to the frame time, so sub-frames share it)
+function drawFrame(idx, t, frameT) {
   const def = SHOTS[idx];
   const shot = getShot(idx);
   const lt = t - def.start;
@@ -133,21 +184,13 @@ window.renderAt = (t) => {
   bokeh.uniforms.nearClip.value = cam.near; bokeh.uniforms.farClip.value = cam.far;
   bloom.strength = (r.bloom ?? 0.35) * 0.6;
   renderer.toneMappingExposure = r.exposure ?? 1.0;
-  grade.uniforms.uTime.value = t;
+  grade.uniforms.uTime.value = frameT;
   composer.render();
-  // captions + fades
-  const c = CAPTIONS.filter(c => t >= c[0]).pop();
-  capEl.textContent = c && (c[2] == null || t < c[2]) ? c[1] : '';
-  let f = 0;
-  for (const [a, b, c2, d] of FADES) if (t >= a && t < d) f = Math.max(f, t < b ? (t - a) / (b - a) : t < c2 ? 1 : (d - t) / (d - c2));
-  fadeEl.style.opacity = f;
-  hud.textContent = `t=${t.toFixed(2)} shot ${idx}`;
-  return idx;
-};
+}
 
 // interactive preview: ?t=12.3 for a still, otherwise realtime playback
 const qs = new URLSearchParams(location.search);
-window.ready = document.fonts.ready.then(() => true);
+window.ready = Promise.all([document.fonts.ready, loadPeople()]).then(() => true);
 if (qs.has('t')) window.ready.then(() => window.renderAt(parseFloat(qs.get('t'))));
 else if (!qs.has('render')) {
   const audio = new Audio('./audio.m4a');

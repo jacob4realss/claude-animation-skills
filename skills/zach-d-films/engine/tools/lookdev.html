@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }</script>
+</head><body><div id="stage"></div>
+<script type="module">
+// look-dev: renders the people from fixed views.  tools/lookdev.mjs drives it.
+import * as THREE from 'three';
+import { makeHuman } from '../src/human.js';
+import { loadPeople } from '../src/bodymesh.js';
+import * as PROPS from '../src/props.js';
+await loadPeople('../assets/people/');
+const { makeStage } = await import('./stage.js');
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('stage').appendChild(renderer.domElement);
+window.view = (v) => {
+  const scene = makeStage(renderer, { shadowSize: 2 });
+  const outfit = v.outfit || 'vest';
+  const h = makeHuman(outfit, v.look || {}); scene.add(h.root);
+  h.setPose(v.pose || { lSh: [0.05, 0, 0.16], rSh: [0.05, 0, -0.16], lEl: [-0.25, 0, 0], rEl: [-0.25, 0, 0] });
+  for (const k of v.hide || []) if (h.meshes[k]) h.meshes[k].visible = false;
+  // a prop in a hand: { prop: 'sword', bone: 'rWr', pos: [..] (default: the fist's grip point), rot: [..] }
+  if (v.prop) { const p = PROPS[v.prop](); h.j[v.bone].add(p); p.position.copy(v.pos ? new THREE.Vector3(...v.pos) : h.grip(v.bone[0])); p.rotation.set(...(v.rot || [0, 0, 0])); if (p.update) p.update(v.draw || 0); }
+  // a prop on its own in the scene: { free: 'gunArm', freePos: [..], freeRot: [..], noHuman: true }
+  if (v.free) { const p = PROPS[v.free](); scene.add(p); p.position.set(...(v.freePos || [0, 1, 0])); p.rotation.set(...(v.freeRot || [0, 0, 0])); }
+  if (v.noHuman) h.root.visible = false;
+  if (v.mouth) h.setMouth(v.mouth);
+  if (v.blink) h.setBlink(v.blink);
+  if (v.hideArmor) h.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.parent && /chest|spine|Sh|El|Kn/.test(o.parent.name)) o.visible = false; });
+  const c = new THREE.PerspectiveCamera(v.fov || 30, W / H, 0.01, 100);
+  if (v.focus) { h.root.updateMatrixWorld(true); const p = h.j[v.focus].localToWorld(new THREE.Vector3(...(v.focusOff || [0, -0.07, 0]))); c.position.copy(p).add(new THREE.Vector3(...v.cam)); c.lookAt(p); }
+  else { c.position.set(...v.cam); c.lookAt(...v.look3); }
+  renderer.render(scene, c);
+};
+// fast head-only preview straight from the sculpt (no cache, no skinning): view({ headOnly: true, ... })
+import { meshSDF } from '../src/sdf.js';
+import { body, bindPose, skinMasks, colorize, SIDES, EYE } from '../src/body.js';
+import { hairGeometry, browGeometry, eyeball, teeth, cache } from '../src/bodymesh.js';
+let headMesh = null;
+window.headView = (v) => {
+  const scene = makeStage(renderer, { shadowSize: 1 });
+  if (!headMesh || v.rebuild) {
+    for (const k of [...cache.keys()]) if (/^(brow|hair|teeth)/.test(k)) cache.delete(k);   // always the live sculpt
+    const B = body();
+    const m = meshSDF((x, y, z) => B.evalBody(x, y, z), [-0.125, 1.45, -0.14], [0.125, 1.84, 0.155], v.res || 0.0022);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+    const n = m.positions.length / 3, col = new Float32Array(n * 3), c = [0, 0, 0];
+    for (let i = 0; i < n; i++) { const p = [m.positions[i * 3], m.positions[i * 3 + 1], m.positions[i * 3 + 2]]; colorize(skinMasks(...p, B.nearest(...p)), v.look || {}, c); col.set(c, i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+    headMesh = new THREE.Group();
+    headMesh.add(new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, sheen: 0.35, sheenColor: new THREE.Color(0xff9a80) })));
+    const H = new THREE.Group(); const hp = bindPose().P.head; H.position.set(...hp); headMesh.add(H);
+    H.add(new THREE.Mesh(hairGeometry(), new THREE.MeshStandardMaterial({ color: 0x2b1a10, roughness: 0.6 })));
+    for (const [k, s] of SIDES) {
+      const br = new THREE.Mesh(browGeometry(s), new THREE.MeshStandardMaterial({ color: 0x24160d, roughness: 0.8 })); br.position.set(s * 0.036, 0.131, 0.088); H.add(br);
+      const e = eyeball(); e.position.set(s * EYE.x, EYE.y, EYE.z); H.add(e);
+    }
+    const tu = new THREE.Mesh(teeth(false), new THREE.MeshStandardMaterial({ color: 0xeee6d6, roughness: 0.3 })); tu.position.set(0, 0.0532, -0.009); H.add(tu);
+  }
+  scene.add(headMesh);
+  const c = new THREE.PerspectiveCamera(v.fov || 30, W / H, 0.01, 100);
+  c.position.set(...v.cam); c.lookAt(...v.look3);
+  renderer.render(scene, c);
+};
+window.ok = true;
+</script></body></html>

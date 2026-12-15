@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { materials } from './materials.js';
 import { glowTexture, rng } from './textures.js';
+import { gunHandGeometry, withColors } from './bodymesh.js';
+import { SKIN_TONES } from './body.js';
+import { skinMaterial, GRIP } from './human.js';
 
 const shadow = o => { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
 const box = (w, h, d, mat, p = [0, 0, 0], r = [0, 0, 0]) => {
@@ -28,22 +31,23 @@ export function pistol() {
   return shadow(g);
 }
 
-// first person arm holding the pistol (pistol frame = arm frame)
-export function gunArm() {
-  const M = materials();
+// first person arm holding the pistol (pistol frame = arm frame): the people's own hand sculpt,
+// closed round the grip with the index finger laid along the frame, and a shirt sleeve
+export function gunArm({ tone = SKIN_TONES.medium, sleeve = 0x2b2f36 } = {}) {
   const g = new THREE.Group();
   const gun = pistol(); g.add(gun);
-  const hand = new THREE.Group(); g.add(hand);
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 32, 24), M.skin);
-  palm.scale.set(0.95, 1.1, 0.8); palm.position.set(-0.075, -0.06, 0); hand.add(palm);
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, 0.035, 4, 10), M.skin);
-    f.rotation.x = Math.PI / 2; f.position.set(-0.045 - i * 0.004, -0.03 - i * 0.022, 0.026); hand.add(f);
-  }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.05, 4, 10), M.skin);
-  th.rotation.set(0, 0, -1.2); th.position.set(-0.04, 0.0, -0.022); hand.add(th);
-  const fa = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.45, 8, 20), M.skin);
-  fa.rotation.z = 1.05; fa.position.set(-0.29, -0.2, 0); hand.add(fa);
+  // right-wrist frame in pistol space: fingers forward (-y_w = +x), index side up along the grip
+  // (+z_w, raked like the grip), palm facing the shooter's left (+x_w = -z)
+  const a = 0.22, c = Math.cos(a), s = Math.sin(a);
+  const X = new THREE.Vector3(0, 0, -1), Y = new THREE.Vector3(-c, -s, 0), Z = new THREE.Vector3(-s, c, 0);
+  const G = new THREE.Vector3(-0.065, -0.052, 0).addScaledVector(Z, 0.008);          // a high grip
+  const grip = GRIP.r;                                                                 // the fist's hole, wrist space
+  const W = G.clone().sub(X.clone().multiplyScalar(grip.x)).sub(Y.clone().multiplyScalar(grip.y)).sub(Z.clone().multiplyScalar(grip.z));
+  const hand = new THREE.Group();
+  hand.matrix.makeBasis(X, Y, Z).setPosition(W); hand.matrixAutoUpdate = false;
+  g.add(hand);
+  hand.add(new THREE.Mesh(withColors(gunHandGeometry('skin'), { tone }), skinMaterial()));
+  hand.add(new THREE.Mesh(withColors(gunHandGeometry('sleeve')), new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.88, vertexColors: true })));
   g.muzzle = gun.muzzle;
   return shadow(g);
 }

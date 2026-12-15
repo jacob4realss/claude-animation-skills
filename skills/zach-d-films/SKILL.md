@@ -1,14 +1,14 @@
 ---
 name: zach-d-films
-description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of Zack D. Films-type videos, entirely in code with three.js. Procedural cartoon people, props and effects, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use when the user runs /zach-d-films or asks for a 3D cartoon explainer, a "could X stop Y" or "what if" short with characters and props.
+description: Makes a 3D "what if" explainer short (9:16) in the style of Zack D. Films-type videos, entirely in code with three.js. Sculpted human characters (real proportions, skin, hair, eyes that blink, hands that grip), props and effects, Motion-driven springs and motion blur, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use when the user runs /zach-d-films or asks for a 3D cartoon explainer, a "could X stop Y" or "what if" short with characters and props.
 ---
 
 # /zach-d-films
 
 ```
 ┌──────────────────────┐
-│      blue sky        │  procedural 3D people and props, soft shadows
-│    ◕‿◕   ⛨           │  depth of field, bloom, light grain
+│      blue sky        │  sculpted 3D people and props, soft shadows
+│    ◕‿◕   ⛨           │  depth of field, bloom, light grain, motion blur
 │   /▓▓▓\  ⟶  •        │  slow-motion impacts, sparks, a red force ripple
 │     ▓▓               │
 │     arrows           │  1-3 word captions, white bold, lower third
@@ -22,21 +22,26 @@ This skill's folder is the "Base directory" Claude Code shows when it loads it.
 ```bash
 SKILL_DIR="<base directory of this skill>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
-[ -d "$KIT/node_modules/playwright" ] || bash "$KIT/setup.sh"
+[ -d "$KIT/node_modules/playwright" ] && [ -d "$KIT/node_modules/motion" ] || bash "$KIT/setup.sh"
 [ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice   # word timings + free voice, ~1 GB once
 PY="$KIT/.venv/bin/python"
 ```
-Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: about 0.2 to 0.5 s a frame on a Mac, a few minutes for a short. On a machine without a usable GPU, set `GL=swiftshader` (much slower).
+Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: about 0.2 to 0.5 s a frame on a Mac, times the motion-blur samples (5 by default for video), so a short takes a few minutes to a quarter of an hour. On a machine without a usable GPU, set `GL=swiftshader` (much slower). If Playwright can't find its Chrome, point `CHROME_PATH` at a Chrome or Chromium binary.
+
+The people are sculpted as signed-distance fields and meshed once into `engine/assets/people/` (about 100 MB, not in git). `render.mjs` builds them on its first run, or whenever `src/sdf.js`, `src/body.js` or `src/bodymesh.js` change (about 2.5 minutes; `node tools/build_people.mjs` does it by hand).
 
 ## The engine
 | File | What |
 |---|---|
 | `src/shots.js` | **The edit.** `CAPTIONS` (`[start, text, end?]`), `FADES` (dips to black), `DURATION`, one function per shot and the `SHOTS` list (`{start, end, build}`). A shot's `build({makeStage})` returns `{scene, camera, update(t)}`; `update` gets time inside the shot and may return `{dof, bloom, exposure}`. |
-| `src/human.js` | `makeHuman(outfit)`: a poseable cartoon person (`'vest'`, `'chainmail'`, `'plate'`, `'knight'`, `'archer'`). `setPose({joint: [x, y, z]})` for `pelvis spine chest neck head lSh lEl lWr rSh rEl rWr lHip lKn lAn rHip rKn rAn` (+ `drop`), `setMouth(0..1)`, `lerpPose(a, b, t)`, `standArmor(kind)`. |
-| `src/props.js` | `pistol`, `gunArm`, `bullet` (with a flatten morph), `sword`, `shield`, `mace`, `arrow`, `bow`, `stand`, `glowSprite`, `sparks`, `streak`, `rippleOverlay` (the red force ripple). |
-| `src/anim.js` | `kf` keyframes, easings, `range`, `cam(fov)`, `place(camera, pos, look)`, `shake`, `ikArm` (2-bone arm IK so hands can grab things). |
+| `src/human.js` | `makeHuman(outfit, look)`: a sculpted, skinned person (`'vest'`, `'chainmail'`, `'plate'`, `'knight'`, `'archer'`, `'casual'`; `look` = `{tone, stubble, hair, iris, lips}`, tones in `SKIN_TONES`). `setPose({joint: [x, y, z], lFist, rFist})` for `pelvis spine chest neck head lSh lEl lWr rSh rEl rWr lHip lKn lAn rHip rKn rAn` (+ `drop`; fists 0 open to 1 closed), `setHands(l, r)`, `setMouth(0..1)`, `setBlink`, `setSquint`, `lookAt(target)`, `live(t, seed)` (blinks and breathing), `grip(side)` (where a handle sits in the closed fist, in wrist space: add a sword or bow to `h.j.rWr` there), `lerpPose(a, b, t)`, `standArmor(kind)`. |
+| `src/body.js` | The anatomy: the rig, the body and head sculpt, hands, skin weights, skin colour masks. |
+| `src/bodymesh.js`, `src/sdf.js` | Meshing the sculpt (sparse surface nets), garments cut from the body (shirt, trousers, shoes, gloves, cowl), hair, brows, eyes, teeth, the archer's hood, the knight's helmet, the gun hand; the prebuilt cache. |
+| `src/props.js` | `pistol`, `gunArm` (a real hand round the grip, in a sleeve), `bullet` (with a flatten morph), `sword`, `shield`, `mace`, `arrow`, `bow`, `stand`, `glowSprite`, `sparks`, `streak`, `rippleOverlay` (the red force ripple). |
+| `src/anim.js` | `kf` keyframes (a smooth spline through the keys by default, or an easing per segment), easings, Motion's `spring(t, {from, to, velocity, stiffness, damping})`, `kick(t, velocity)` (a jolt that rings out: recoil, impacts), `bezier()` and `EASE` (`strike`, `settle`, `glide`, `backOut`, `anticipate`), `range`, `cam(fov)`, `place(camera, pos, look)`, `shake`, `ikArm` (2-bone arm IK so hands can grab things). |
 | `src/textures.js`, `src/materials.js` | Canvas-made steel scratches, chain-mail rings, wood, fabric, skin, and the materials built on them. |
-| `src/main.js` | Renderer, sky, lighting, depth of field, bloom, grade, and `window.renderAt(t)`. |
+| `src/main.js` | Renderer, sky, lighting, depth of field, bloom, grade, motion blur, and `window.renderAt(t, {blur})`. |
+| `tools/lookdev.mjs` | Close-up stills of the people without a shot: `node tools/lookdev.mjs out '{"face": {"outfit": "vest", "cam": [0.1, 1.7, 0.45], "look3": [0, 1.68, 0]}}'` (also `pose`, `look`, `mouth`, `hide`, `prop`/`bone` for a prop in a hand). |
 
 ## Steps
 1. **Script.** Use the user's script, or draft one in the format: "If you…" hook, "some people think…", a "But" twist, examples that build, the mechanism, a payoff that answers the hook. About 2.5 words a second (70 to 90 words for 30 s). Check the facts.
@@ -48,13 +53,15 @@ Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: ab
 3. **Voice.** Best is the user's own recording; convert it with `ffmpeg -i <take> -ac 1 -ar 44100 <project>/audio/vo.wav`. Otherwise, from the project, the free Kokoro voice: `"$PY" "$SKILL_DIR/../stick-figure/engine/tools/tts_kokoro.py" [voice] [speed]` (defaults `am_michael 1.12`; also `af_heart`, `am_adam`, `bm_george`) writes `audio/vo_kokoro.wav`; copy it to `audio/vo.wav`. For the browser preview only, also save it as `audio.m4a` (`main.js` plays that file).
 4. **Captions.** `"$PY" "$KIT/words.py" audio/vo.wav script.json` writes `audio/vo.words.json` (the voiceover's name with `.words.json`). Then `python3 captions.py audio/vo.words.json` prints `CAPTIONS` and `DURATION` to paste over the ones in `src/shots.js`. Set `FADES` around your "But" cut (the example dips at 6.2 s), or `[]`.
 5. **Shots.** Plan a shot every 2 to 4 s (8 to 10 for 30 s, 3 for 10 s), cutting on caption beats, the mechanism shot longest. Write one function per shot by copying the closest example, change the props, poses and camera, and list them in `SHOTS` with start and end times (delete the example functions you don't use).
-   - `update(t)` must depend only on `t`: a render can start in the middle of a shot. Example shot 7 keeps state between frames and needs a workaround, so don't copy that pattern.
+   - `update(t)` must depend only on `t`: a render can start in the middle of a shot, and motion blur renders several moments of each frame. Example shot 7 keeps state between frames and needs a workaround, so don't copy that pattern.
+   - Smooth motion: give multi-key paths to `kf` without an easing (it keeps its speed through every key), use `spring`/`kick` for anything physical (recoil, a body hit, a weapon rebounding, settling), and `EASE.strike` into a hit. Avoid linear ramps that stop dead. Call `h.live(t)` (or `standPose`, which does) so people blink.
+   - Hands: `setPose({..., rFist: 1})` closes a hand; put a held prop at `h.grip('r')` on `h.j.rWr` with its handle along the wrist's z axis (`rotation.x = Math.PI / 2` for the sword and bow).
    - Useful helpers inside `shots.js`: `standPose`, `STAND`, `handsOnHips`, `surfaceHit` (where a projectile meets a mesh). In `props.js`: `box`, `shadow`. `rippleOverlay` needs one mesh to sit on; for a target made of parts, give it an invisible disc (with shadows off).
    - New props go in `props.js` as small functions that return a `THREE.Group`. `sparks` are glowing points, so splinters or dust need their own meshes.
    - At 9:16 the frame is narrow (about 19° wide at fov 34). To keep a projectile in frame, ride behind it.
    - Keep faces and key props out of the caption band (y about 950 to 1030 of 1280) and away from the frame edges.
-6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Look at every shot before a full render.
-7. **Render.** `node render.mjs video silent.mp4 30` (about 0.2 to 0.5 s a frame), then add the voice, level it and scale to 1080x1920:
+6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Look at every shot before a full render (`MBLUR=5` on stills shows the motion blur).
+7. **Render.** `node render.mjs video silent.mp4 30` (motion blur on, 5 sub-frames a frame; `MBLUR=1` for a quick draft), then add the voice, level it and scale to 1080x1920:
    ```bash
    ffmpeg -i silent.mp4 -i audio/vo.wav -map 0:v -map 1:a -vf scale=1080:1920:flags=lanczos -c:v libx264 -crf 17 -pix_fmt yuv420p -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 192k -shortest <name>.mp4
    ```
@@ -63,6 +70,7 @@ Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: ab
 For a live preview, serve the project (`python3 -m http.server 8000`) and open `index.html` (click to play with `audio.m4a`), or `index.html?t=14.5` for one frame.
 
 ## Style
-- Bright blue studio sky, soft daylight, metal that reads as metal. Cartoon people are simple shapes with big expressive faces; keep them in proportion with the props.
+- Bright blue studio sky, soft daylight, metal that reads as metal. People are human: real proportions, skin with colour variation, hair, eyes that blink, hands that close round what they hold. Keep them in proportion with the props.
+- Motion is never choppy: springs for physical reactions, paths that carry their speed through, motion blur on everything fast.
 - Slow motion on the impact, a short camera shake, sparks, bloom on hot things. The red ripple shows force spreading.
 - Quick cuts on caption beats; one dip to black on the "But" turn. Captions are white, bold, 1 to 3 words.

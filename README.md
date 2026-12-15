@@ -6,7 +6,7 @@ Skills for Claude Code that make animations for reels, with no footage needed. Y
 
 | Skill | What it makes | Try it with |
 |---|---|---|
-| `/zach-d-films` | **A 3D cartoon "what if" explainer.** Cartoon people, props and effects built in three.js, slow-motion impacts, a red force ripple and captions timed to your voiceover. Comes with a finished 29 s example to build from. | `Could ancient armour stop an arrow?` |
+| `/zach-d-films` | **A 3D "what if" explainer.** Sculpted human characters, props and effects built in three.js, smooth Motion-driven animation with motion blur, slow-motion impacts, a red force ripple and captions timed to your voiceover. Comes with a finished 29 s example to build from. | `Could ancient armour stop an arrow?` |
 | `/stick-figure` | **A stick-figure explainer reel.** A bright cartoon world, stick people with big faces, whip transitions, 1 to 2 word captions, and music and sound effects made in code. Comes with a finished 37 s example. | `Why did pirates wear eye patches?` |
 | `/minimalistic-graphics` | **Black-and-white line art.** Hairline steps rise, one white dot hops up them and gets an orbit at the top, with one quiet line of text. | `Every step feels small until you look back` |
 | `/map-route` | **A 3D map route.** A white city, a route that draws itself while the camera follows, a pin drop, an ETA that counts down and a destination card. | `Home to the gym, 2.8 km` |
@@ -66,7 +66,7 @@ skills/<name>/SKILL.md          what Claude follows: steps, the spec, taste rule
 skills/<name>/build.py          spec.json -> template.html -> HyperFrames -> mp4   (graph, minimalistic-graphics, map-route, breakdown)
 skills/<name>/template.html     the animation (GSAP, or three.js for the 3D ones)
 skills/stick-figure/engine/     canvas engine, voice + timing tools, make.sh, and the pirate reel as the template
-skills/zach-d-films/engine/     three.js engine (people, props, effects, renderer) and the armour short as the example
+skills/zach-d-films/engine/     three.js engine (sculpted people, props, effects, renderer) and the armour short as the example
 kit/anim.py                     shared: fill a template, render, snapshots, contact sheet
 kit/words.py                    word timings for a voiceover (Parakeet, on your computer)
 kit/setup.sh                    one-time setup

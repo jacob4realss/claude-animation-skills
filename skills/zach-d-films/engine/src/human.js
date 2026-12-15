@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { materials } from './materials.js';
+import { rng } from './textures.js';
+import { rigTemplate, BIND, SIDES, JAW_PIVOT, SKIN_TONES, handFrames } from './body.js';
+import { skinGeometry, garmentGeometry, hairGeometry, browGeometry, eyeball, teeth, withColors, hoodGeometry, helmetGeometry } from './bodymesh.js';
+export { SKIN_TONES };
 
 // ---------- torso profile (radius by height in spine space) ----------
 const KEYS = [
@@ -72,163 +76,167 @@ function sph(r, mat, pos = [0, 0, 0], scl = [1, 1, 1], seg = 32) {
 function shadowAll(o) { o.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); }
 
 // ---------- head ----------
-function buildHead(M, { helmet = false, hood = false } = {}) {
+// ---------- helmet and hood (worn over the head bone) ----------
+function helmetGroup(M) {
   const head = new THREE.Group();
-  const jaw = new THREE.Group(); jaw.position.set(0, 0.06, 0.0); head.add(jaw);
-  const parts = {};
-  if (helmet) {
-    const h = sph(0.128, M.steel, [0, 0.1, 0], [0.92, 1.12, 1.02], 48);
-    head.add(h);
-    // visor slit + face plate
-    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.131, 48, 24, -0.9, 1.8, 0.9, 1.3), M.steelDark);
-    plate.scale.set(0.92, 1.12, 1.04); plate.position.y = 0.1; head.add(plate);
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.03), M.mouth);
-    slit.position.set(0, 0.12, 0.128); head.add(slit);
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.26), M.steel);
-    crest.position.set(0, 0.235, -0.01); head.add(crest);
-    for (let i = 0; i < 7; i++) { // breaths holes
-      const d = sph(0.005, M.mouth, [-0.04 + i * 0.013, 0.06, 0.135]); head.add(d);
-    }
-    shadowAll(head);
-    return { head, jaw, setMouth() {} };
-  }
-  const skull = sph(0.1, M.skin, [0, 0.095, 0], [0.88, 1.1, 1.0], 48); head.add(skull);
-  const cheeks = sph(0.08, M.skin, [0, 0.06, 0.022], [1.05, 0.85, 1.0], 40); head.add(cheeks);
-  const chin = sph(0.05, M.skin, [0, -0.04, 0.06], [1.0, 0.9, 0.85], 32); jaw.add(chin);
-  const jawM = sph(0.07, M.skin, [0, -0.02, 0.02], [1.08, 0.75, 1.0], 32); jaw.add(jawM);
-  // nose
-  head.add(sph(0.018, M.skin, [0, 0.083, 0.104], [0.85, 2.0, 1.15]));
-  head.add(sph(0.019, M.skin, [0, 0.064, 0.111], [1.25, 0.95, 1.1]));
-  head.add(sph(0.009, M.skin, [-0.012, 0.064, 0.1], [1, 0.8, 1]));
-  head.add(sph(0.009, M.skin, [0.012, 0.064, 0.1], [1, 0.8, 1]));
-  // eyes
-  for (const s of [-1, 1]) {
-    head.add(sph(0.0158, M.eyeWhite, [s * 0.035, 0.11, 0.079]));
-    head.add(sph(0.0085, M.iris, [s * 0.035, 0.11, 0.0915], [1, 1, 0.5])); head.add(sph(0.0042, M.mouth, [s * 0.035, 0.11, 0.0948], [1, 1, 0.4]));
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.0168, 24, 12, 0, Math.PI * 2, 0, 1.25), M.skin);
-    lid.position.set(s * 0.035, 0.11, 0.079); lid.rotation.x = 0.25; head.add(lid);
-    parts['lid' + s] = lid;
-    const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.032, 4, 8), M.hair);
-    brow.scale.z = 0.6; brow.rotation.z = Math.PI / 2 + s * 0.12; brow.position.set(s * 0.036, 0.134, 0.093); head.add(brow);
-    parts['brow' + s] = brow;
-    head.add(sph(0.024, M.skin, [s * 0.087, 0.098, -0.005], [0.38, 1, 0.7]));
-  }
-  // hair (cap) + sideburns
-  const hairG = new THREE.SphereGeometry(0.106, 48, 24, 0, Math.PI * 2, 0, 1.45);
-  const hair = new THREE.Mesh(hairG, M.hair);
-  hair.scale.set(0.9, 1.1, 1.02); hair.position.set(0, 0.103, -0.006); hair.rotation.x = -0.42; head.add(hair);
-  const quiff = sph(0.07, M.hair, [0.01, 0.19, 0.035], [1.1, 0.55, 0.9]); quiff.rotation.z = -0.2; head.add(quiff);
-  for (const s of [-1, 1]) head.add(sph(0.02, M.hair, [s * 0.083, 0.118, -0.002], [0.32, 1.3, 0.9]));
-  // goatee + moustache
-  jaw.add(sph(0.02, M.beard, [0, -0.055, 0.088], [1.0, 1.1, 0.45]));
-  const mst = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.042, 4, 8), M.beard);
-  mst.scale.z = 0.6; mst.rotation.z = Math.PI / 2; mst.position.set(0, 0.043, 0.104); head.add(mst);
-  parts.mst = mst;
-  // stubble shell on jaw
-  const stub = sph(0.071, M.beard, [0, -0.02, 0.022], [1.09, 0.76, 1.01], 32);
-  stub.material = M.beard.clone(); stub.material.transparent = true; stub.material.opacity = 0.2;
-  jaw.add(stub);
-  // mouth
-  const mouth = sph(0.02, M.mouth, [0, 0.026, 0.097], [1.1, 0.1, 0.45]); head.add(mouth);
-  const lipU = sph(0.02, M.lip, [0, 0.031, 0.099], [1.1, 0.16, 0.42]); head.add(lipU);
-  const lipL = sph(0.019, M.lip, [0, 0.019, 0.096], [1.0, 0.2, 0.42]); jaw.add(lipL); lipL.position.y -= 0.06;
-  const teeth = sph(0.016, M.teeth, [0, 0.03, 0.093], [1.2, 0.3, 0.4]); head.add(teeth);
-  if (hood) {
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.135, 48, 24, 0, Math.PI * 2, 0, 2.0), M.cloth);
-    hd.scale.set(0.95, 1.12, 1.08); hd.position.set(0, 0.095, -0.025); hd.rotation.x = -0.75; head.add(hd);
-  }
+  const h = new THREE.Mesh(withColors(helmetGeometry()), M.steel); head.add(h);
+  // the dark inside, seen through the eye slit and breaths
+  const inside = sph(0.09, new THREE.MeshBasicMaterial({ color: 0x050505 }), [0, 0.1, 0.012], [0.92, 1.05, 1.18], 24);
+  head.add(inside);
   shadowAll(head);
-  function setMouth(v) {
-    jaw.rotation.x = v * 0.22;
-    mouth.scale.set(1.1 + v * 0.4, 0.1 + v * 1.7, 0.45);
-    mouth.position.y = 0.026 - v * 0.012;
-    teeth.visible = v > 0.15; teeth.position.y = 0.03 + v * 0.002;
-    lipU.position.y = 0.032 + v * 0.004;
-    parts.mst.position.y = 0.043 + v * 0.004;
-    parts['brow-1'].position.y = parts['brow1'].position.y = 0.136 - v * 0.006;
-    parts['brow-1'].rotation.z = Math.PI / 2 - 0.18 - v * 0.25;
-    parts['brow1'].rotation.z = Math.PI / 2 + 0.18 + v * 0.25;
-    for (const s of [-1, 1]) parts['lid' + s].rotation.x = 0.25 + v * 0.9;
-  }
-  return { head, jaw, setMouth };
+  inside.castShadow = false;
+  return head;
+}
+function hoodMesh(mat) {
+  const hd = new THREE.Mesh(hoodGeometry(), mat);
+  hd.castShadow = hd.receiveShadow = true;
+  return hd;
 }
 
-function fist(M, mat, side) {
-  const g = new THREE.Group();
-  g.add(sph(0.045, mat, [0, -0.055, 0.005], [0.85, 1.05, 0.62]));
-  for (let i = 0; i < 4; i++) g.add(sph(0.014, mat, [-0.027 + i * 0.018, -0.1, 0.022], [1, 1, 1.2]));
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.03, 4, 8), mat);
-  th.position.set(side * -0.03, -0.06, 0.03); th.rotation.set(0.6, 0, side * 0.5); g.add(th);
-  shadowAll(g);
-  return g;
+// ---------- materials of the person ----------
+const LOOK = { tone: SKIN_TONES.medium, stubble: 0.55, lips: 0xa9605a, hair: 0x2b1a10, iris: 0x5a3b22 };
+let _hairTex = null;
+function hairTexture() {
+  if (_hairTex) return _hairTex;
+  const W = 256, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#808080'; g.fillRect(0, 0, W, H);
+  const r = rng(77);
+  for (let i = 0; i < 2600; i++) { // strands run along v
+    const x = r() * W, y = r() * H, len = 40 + r() * 160, v = 60 + r() * 150;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.25 + r() * 0.35})`; g.lineWidth = 0.6 + r() * 1.2;
+    g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + (r() - 0.5) * 6, y + len * 0.33, x + (r() - 0.5) * 6, y + len * 0.66, x + (r() - 0.5) * 8, y + len); g.stroke();
+  }
+  _hairTex = new THREE.CanvasTexture(c); _hairTex.wrapS = _hairTex.wrapT = THREE.RepeatWrapping; _hairTex.repeat.set(4, 3); _hairTex.anisotropy = 8;
+  return _hairTex;
+}
+// the skin shader every person uses (vertex colours carry tone, blush, lips, AO)
+export function skinMaterial() {
+  const skin = new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.52, metalness: 0,
+    sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xff9a80),
+    clearcoat: 0.08, clearcoatRoughness: 0.45, specularIntensity: 0.55,
+  });
+  // cheap subsurface look: soften the light terminator and let a little warm light through
+  skin.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.025, 0.012);`);
+  };
+  return skin;
+}
+function personMaterials(look) {
+  const skin = skinMaterial();
+  const hairTex = hairTexture();
+  const hair = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.5, map: hairTex, bumpMap: hairTex, bumpScale: 1.5, sheen: 0.6, sheenColor: new THREE.Color(look.hair).lerp(new THREE.Color(0xffffff), 0.35), sheenRoughness: 0.35 });
+  hair.map.colorSpace = THREE.NoColorSpace;
+  const brow = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.hair).multiplyScalar(0.85), roughness: 0.75 });
+  const teeth = new THREE.MeshPhysicalMaterial({ color: 0xeee6d6, roughness: 0.3, clearcoat: 0.5 });
+  return { skin, hair, brow, teeth };
+}
+const cloth = (hex, rough = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, vertexColors: true, ...extra });
+
+// outfit -> garments, colours and what shows
+const OUTFITS = {
+  vest: { shirt: 0x1e1f23, pants: 0x2b2e36, shoes: 0x2a1d14 },
+  chainmail: { shirt: 0x2a2724, pants: 0x3a3229, shoes: 0x2a1d14 },
+  plate: { shirt: 0x1e1f23, pants: 0x2b2e36, shoes: 0x2a1d14 },
+  archer: { shirt: 0x3e4044, pants: 0x34302a, shoes: 0x3a2618, hood: 0x3d4630 },
+  knight: { metal: true },
+  casual: { shirt: 0xe9e6df, pants: 0x2f3d5a, shoes: 0xf0f0f0 },
+};
+
+// fist curl per finger for grip 0..1 (0 = relaxed open hand, 1 = tight fist)
+function fingerCurls(g) {
+  const k = (a, b) => a + (b - a) * g;
+  return {
+    index: [k(0.18, 1.45), k(0.22, 1.65), k(0.12, 0.95)],
+    middle: [k(0.22, 1.5), k(0.25, 1.65), k(0.14, 0.95)],
+    ring: [k(0.27, 1.55), k(0.28, 1.65), k(0.16, 0.95)],
+    pinky: [k(0.32, 1.6), k(0.3, 1.6), k(0.18, 0.95)],
+    thumb: [k(0.05, 0.55), k(0.1, 0.5), k(0.1, 0.6)],
+  };
+}
+
+// vertex colours per look are cheap but not free: keep them per geometry + look
+const _col = new Map();
+function coloured(name, geo, look = null) {
+  const key = name + (look ? JSON.stringify([look.tone, look.stubble, look.lips]) : '');
+  if (!_col.has(key) || _col.get(key).src !== geo) _col.set(key, { src: geo, g: withColors(geo, look && { tone: look.tone, stubble: look.stubble, lips: look.lips }) });
+  return _col.get(key).g;
 }
 
 // ---------- full character ----------
-// outfit: 'vest' | 'chainmail' | 'plate' | 'knight' | 'archer'
+// outfit: 'vest' | 'chainmail' | 'plate' | 'knight' | 'archer' | 'casual'
+// opts: { tone, stubble, hair, iris, lips } (tone from SKIN_TONES or any hex)
 export function makeHuman(outfit = 'plate', opts = {}) {
   const M = materials();
+  const look = { ...LOOK, ...opts };
+  const O = OUTFITS[outfit] || OUTFITS.plate;
   const knight = outfit === 'knight';
-  const limbMat = knight ? M.steel : (outfit === 'archer' ? M.clothGrey : M.cloth);
-  const legMat = knight ? M.steel : M.cloth;
-  const handMat = knight ? M.steelDark : M.skin;
-  const thick = knight ? 0.014 : 0;
 
+  // ----- rig -----
   const root = new THREE.Group();
-  const pelvis = new THREE.Group(); pelvis.position.y = 0.95; root.add(pelvis);
-  const spine = new THREE.Group(); pelvis.add(spine);
-  const chest = new THREE.Group(); chest.position.y = 0.2; spine.add(chest); // upper spine pivot
-  const j = { root, pelvis, spine, chest };
+  const j = { root };
+  const bones = [];
+  for (const [n, p, o] of rigTemplate()) {
+    const b = new THREE.Bone(); b.name = n; b.position.set(...o);
+    (p ? j[p] : root).add(b); j[n] = b; bones.push(b);
+  }
+  for (const n in BIND) j[n].rotation.set(...BIND[n], 'YXZ');
+  root.updateMatrixWorld(true);
+  const skeleton = new THREE.Skeleton(bones);
+  const P = { ...personMaterials(look) };
+  const skinned = (geo, mat) => {
+    const m = new THREE.SkinnedMesh(geo, mat);
+    m.bind(skeleton, new THREE.Matrix4());
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    root.add(m);
+    return m;
+  };
 
-  // body: lower torso on spine, upper torso on chest (both lathe pieces)
-  const bodyMat = knight ? M.steel : (outfit === 'archer' ? M.cloth : M.cloth);
-  const lower = new THREE.Mesh(torsoShell(-0.18, 0.2, 0), bodyMat); spine.add(lower);
-  const upperG = torsoShell(0.18, 0.58, 0); upperG.translate(0, -0.2, 0);
-  const upper = new THREE.Mesh(upperG, bodyMat); chest.add(upper);
-
-  // neck + head
-  const neck = new THREE.Group(); neck.position.y = 0.36; chest.add(neck);
-  const neckM = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.12, 24), knight ? M.steelDark : M.skin);
-  neckM.position.y = 0.04; neck.add(neckM);
-  const H = buildHead(M, { helmet: knight, hood: outfit === 'archer' });
-  H.head.position.y = 0.085; neck.add(H.head);
-  j.neck = neck; j.head = H.head;
-
-  // arms
-  for (const s of [1, -1]) {
-    const k = s > 0 ? 'l' : 'r';
-    const sh = new THREE.Group(); sh.position.set(s * 0.205, 0.26, -0.005); chest.add(sh);
-    sh.add(sph(0.062 + thick, limbMat, [0, -0.01, 0]));
-    sh.add(cap(0.052 + thick, 0.24, limbMat));
-    const el = new THREE.Group(); el.position.y = -0.3; sh.add(el);
-    el.add(sph(0.046 + thick, limbMat));
-    el.add(cap(0.043 + thick, 0.21, limbMat));
-    const wr = new THREE.Group(); wr.position.y = -0.27; el.add(wr);
-    wr.add(fist(M, handMat, s));
-    j[k + 'Sh'] = sh; j[k + 'El'] = el; j[k + 'Wr'] = wr;
-    // legs
-    const hip = new THREE.Group(); hip.position.set(s * 0.095, -0.06, 0); pelvis.add(hip);
-    hip.add(cap(0.078 + thick, 0.34, legMat));
-    const kn = new THREE.Group(); kn.position.y = -0.44; hip.add(kn);
-    kn.add(sph(0.06 + thick, legMat));
-    kn.add(cap(0.056 + thick, 0.36, legMat));
-    const an = new THREE.Group(); an.position.y = -0.45; kn.add(an);
-    const footMat = knight ? M.steel : (outfit === 'archer' ? M.cloth : M.skin);
-    const ank = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.11, 20), footMat); ank.position.y = 0.0; an.add(ank);
-    if (!knight) { const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 20), legMat); cuff.position.y = 0.045; an.add(cuff); }
-    const foot = sph(0.05, footMat, [0, -0.035, 0.05], [0.95, 0.62, 2.3]); an.add(foot);
-    if (!knight && outfit !== 'archer') for (let t = 0; t < 5; t++) an.add(sph(0.011 - t * 0.0008, M.skin, [s * (-0.03 + t * 0.014), -0.055, 0.155 - t * 0.008]));
-    j[k + 'Hip'] = hip; j[k + 'Kn'] = kn; j[k + 'An'] = an;
+  // ----- skin, clothes, hair, face -----
+  const garments = knight ? [] : ['shirt', 'pants', 'shoes'];
+  const meshes = {};
+  if (!knight) meshes.skin = skinned(coloured('skin', skinGeometry(garments), look), P.skin);
+  if (knight) {
+    meshes.shirt = skinned(coloured('shirt:plate', garmentGeometry('shirt', { plate: true })), M.steel);
+    meshes.pants = skinned(coloured('pants:plate', garmentGeometry('pants', { plate: true })), M.steel);
+    meshes.shoes = skinned(coloured('shoes', garmentGeometry('shoes')), M.steelDark);
+    meshes.gloves = skinned(coloured('gloves', garmentGeometry('gloves')), M.steelDark);
+  } else {
+    meshes.shirt = skinned(coloured('shirt', garmentGeometry('shirt')), cloth(O.shirt, 0.88));
+    meshes.pants = skinned(coloured('pants', garmentGeometry('pants')), cloth(O.pants, 0.85));
+    meshes.shoes = skinned(coloured('shoes', garmentGeometry('shoes')), cloth(O.shoes, 0.5, { metalness: 0.0 }));
+  }
+  if (knight) {
+    j.head.add(helmetGroup(M));
+    const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.14, 24), M.steelDark); nk.position.y = 0.03; nk.castShadow = true; j.neck.add(nk);
+  } else {
+    if (O.hood) {           // hood on the head, and a cowl it falls onto that moves with neck and shoulders
+      j.head.add(hoodMesh(cloth(O.hood, 0.93, { vertexColors: false })));
+      meshes.cowl = skinned(coloured('cowl', garmentGeometry('cowl')), cloth(O.hood, 0.93));
+    }
+    else { const hair = new THREE.Mesh(hairGeometry(), P.hair); hair.castShadow = hair.receiveShadow = true; j.head.add(hair); }
+    for (const [k, s] of SIDES) {
+      const br = new THREE.Mesh(browGeometry(s), P.brow); br.castShadow = true; j['brow' + k].add(br);
+      j['eye' + k].add(eyeball(look.iris));
+    }
+    const tu = new THREE.Mesh(teeth(false), P.teeth); tu.position.set(0, 0.0532, -0.009); j.head.add(tu);
+    const tl = new THREE.Mesh(teeth(true), P.teeth); tl.position.set(-JAW_PIVOT[0], 0.0398 - JAW_PIVOT[1], -0.011 - JAW_PIVOT[2]); j.jaw.add(tl);
+    const tongue = sph(0.016, new THREE.MeshStandardMaterial({ color: 0x8a3a3a, roughness: 0.6 }), [0, 0.036 - JAW_PIVOT[1], 0.066 - JAW_PIVOT[2]], [1.15, 0.45, 1.5]);
+    j.jaw.add(tongue);
   }
 
   const armor = {};
-  // ----- outfits -----
+  // ----- outfits (armour pieces ride on the bones) -----
+  const { chest, spine } = j;
   if (outfit === 'vest') {
     const g = torsoShell(0.02, 0.5, (y) => 0.022 + 0.01 * Math.max(0, (0.1 - y) / 0.1), { ridge: 0.006 });
     g.translate(0, -0.2, 0);
     const v = new THREE.Mesh(g, M.steel); chest.add(v); armor.plate = v;
     const lo = torsoShell(-0.14, 0.2, 0.026); spine.add(new THREE.Mesh(lo, M.steel));
     spine.add(rim(-0.14, 0.026, 0.006, M.leather));
-    // buckle straps down the front
     for (let i = 0; i < 4; i++) {
       const y = 0.0 + i * 0.1;
       const st = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.016, 0.01), M.leather);
@@ -237,10 +245,8 @@ export function makeHuman(outfit = 'plate', opts = {}) {
       const bk = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 6, 16), M.rivet);
       bk.position.copy(st.position); bk.position.x = -0.025; bk.position.z += 0.006; (st.parent).add(bk);
     }
-    // center split line
     const split = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.62, 0.006), M.mouth);
     split.position.set(0, 0.12, 0.128); spine.add(split);
-    // spiky leather shoulder trim
     for (const s of [1, -1]) for (let i = 0; i < 6; i++) {
       const c = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.055, 4), M.leather);
       const a = i / 5;
@@ -254,9 +260,9 @@ export function makeHuman(outfit = 'plate', opts = {}) {
     const cm = new THREE.Mesh(g, M.chainmail); spine.add(cm); armor.plate = cm;
     for (const s of [1, -1]) {
       const k = s > 0 ? 'l' : 'r';
-      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.092, 0.24, 40, 1, true), M.chainmail);
-      sl.material = M.chainmail; sl.position.y = -0.08; j[k + 'Sh'].add(sl);
-      j[k + 'Sh'].add(sph(0.083, M.chainmail, [0, -0.0, 0], [1, 0.9, 1]));
+      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.094, 0.24, 40, 1, true), M.chainmail);
+      sl.position.set(s * 0.006, -0.08, 0); j[k + 'Sh'].add(sl);
+      j[k + 'Sh'].add(sph(0.085, M.chainmail, [s * 0.008, -0.0, 0], [1, 0.9, 1]));
     }
   }
   if (outfit === 'plate' || knight) {
@@ -264,17 +270,15 @@ export function makeHuman(outfit = 'plate', opts = {}) {
     g.translate(0, -0.2, 0);
     const bp = new THREE.Mesh(g, M.steel); chest.add(bp); armor.plate = bp;
     const r1 = rim(0.52, 0.036, 0.01, M.steel); r1.position.y = 0.32; chest.add(r1);
-    // faulds (stepped bands)
     for (let i = 0; i < 3; i++) {
       const y0 = 0.08 - i * 0.075;
       const f = new THREE.Mesh(torsoShell(y0 - 0.085, y0 + 0.02, 0.05 + i * 0.008, { rows: 6 }), M.steel);
       spine.add(f);
       spine.add(rim(y0 - 0.085, 0.05 + i * 0.008, 0.005, M.steelDark));
     }
-    // gorget
-    const gor = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 0.07, 40, 1, true), M.steel);
-    gor.position.y = 0.355; gor.scale.z = 0.85; chest.add(gor);
-    // pauldrons (layered caps)
+    const gor = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.12, 0.075, 40, 1, true), M.steel);
+    gor.material = M.steel.clone(); gor.material.side = THREE.DoubleSide;
+    gor.position.y = 0.355; gor.scale.z = 0.88; chest.add(gor);
     for (const s of [1, -1]) {
       const k = s > 0 ? 'l' : 'r';
       for (let i = 0; i < 4; i++) {
@@ -284,42 +288,98 @@ export function makeHuman(outfit = 'plate', opts = {}) {
         p.position.set(s * 0.012, 0.0, 0); p.scale.set(1.08, 0.95, 1.05); p.rotation.z = -s * 0.42;
         j[k + 'Sh'].add(p);
       }
-      // rerebrace + vambrace + couter
       const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.063, 0.058, 0.16, 32), M.steel); rb.position.y = -0.17; j[k + 'Sh'].add(rb);
-      const vb = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.18, 32), M.steel); vb.position.y = -0.13; j[k + 'El'].add(vb);
-      const cp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 12, 0, Math.PI * 2, 0, 1.4), M.steel);
-      cp.rotation.x = Math.PI / 2 + 0.6; cp.position.set(0, 0, -0.01); j[k + 'El'].add(cp);
+      const vb = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.043, 0.165, 32, 1, true), M.steel); vb.material = M.steel.clone(); vb.material.side = THREE.DoubleSide; vb.position.y = -0.143; j[k + 'El'].add(vb);   // flared clear of the elbow
+      // a small cop over the point of the elbow, standing just off the sleeve (it never cuts into it)
+      const cp = new THREE.Mesh(new THREE.SphereGeometry(0.036, 32, 10, 0, Math.PI * 2, 0, 1.0), M.steel);
+      cp.rotation.x = -Math.PI / 2; cp.position.set(0, -0.004, -0.031); j[k + 'El'].add(cp);
     }
     if (knight) for (const s of [1, -1]) {
       const k = s > 0 ? 'l' : 'r';
-      const kc = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 12, 0, Math.PI * 2, 0, 1.3), M.steelDark);
-      kc.rotation.x = Math.PI / 2 - 0.4; kc.position.z = 0.02; j[k + 'Kn'].add(kc);
-      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.3, 32), M.steelBright); gr.position.y = -0.2; j[k + 'Kn'].add(gr);
+      const kc = new THREE.Mesh(new THREE.SphereGeometry(0.072, 24, 12, 0, Math.PI * 2, 0, 1.3), M.steelDark);
+      kc.rotation.x = Math.PI / 2 - 0.4; kc.position.z = 0.025; j[k + 'Kn'].add(kc);
+      const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.05, 0.3, 32), M.steelBright); gr.position.y = -0.19; j[k + 'Kn'].add(gr);
     }
   }
   if (outfit === 'archer') {
-    const g = torsoShell(-0.3, 0.5, (y) => 0.025 + Math.max(0, -y) * 0.15);
-    spine.add(new THREE.Mesh(g, M.cloth));
+    const g = torsoShell(-0.3, 0.43, (y) => 0.025 + Math.max(0, -y) * 0.15);   // top edge tucked under the cowl
+    g.translate(0, 0, 0);
+    const tunic = new THREE.Mesh(g, M.clothGrey); spine.add(tunic);
     spine.add(rim(0.0, 0.03, 0.02, M.leather));
-    for (const s of [1, -1]) { const k = s > 0 ? 'l' : 'r'; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.047, 0.14, 24), M.leather); b.position.y = -0.17; j[k + 'El'].add(b); }
+    for (const s of [1, -1]) { const k = s > 0 ? 'l' : 'r'; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.15, 24), M.leather); b.position.y = -0.165; j[k + 'El'].add(b); }
   }
   shadowAll(root);
 
+  const MAIN = ['pelvis', 'spine', 'chest', 'neck', 'head', 'lSh', 'lEl', 'lWr', 'rSh', 'rEl', 'rWr', 'lHip', 'lKn', 'lAn', 'rHip', 'rKn', 'rAn'];
+  const hand = { l: handFrames(1), r: handFrames(-1) };
+  const state = { mouth: 0, blink: 0, squint: 0, auto: 0 };
+  function applyFace() {
+    const v = state.mouth;
+    j.jaw.rotation.set(v * 0.3, 0, 0);
+    for (const [k, s] of SIDES) {
+      j['lid' + k].rotation.set(Math.min(0.85, Math.max(state.blink, state.auto) * 0.85 + state.squint * 0.3 + v * 0.18), 0, 0);
+      j['brow' + k].position.set(s * 0.036, 0.131 - v * 0.0035 - state.squint * 0.002, 0.088);
+      j['brow' + k].rotation.set(0, 0, -s * (v * 0.2 + state.squint * 0.12));
+    }
+  }
   const human = {
-    root, j, armor, setMouth: H.setMouth,
-    // pose: { joint: [x,y,z] }, all others reset to rest
+    root, j, armor, skeleton, meshes,
+    // pose: { joint: [x,y,z], drop, lFist, rFist (0 open .. 1 fist) }; joints not given reset to rest
     setPose(p = {}) {
-      for (const k of ['pelvis', 'spine', 'chest', 'neck', 'head', 'lSh', 'lEl', 'lWr', 'rSh', 'rEl', 'rWr', 'lHip', 'lKn', 'lAn', 'rHip', 'rKn', 'rAn']) {
+      for (const k of MAIN) {
         const v = p[k] || [0, 0, 0];
         j[k].rotation.set(v[0], v[1], v[2], 'YXZ');
       }
       j.pelvis.position.y = 0.95 + (p.drop || 0);
+      human.setHands(p.lFist ?? human.grips.l, p.rFist ?? human.grips.r);
     },
+    // finger curl 0..1 per hand (1 = closed fist that can hold a handle along the hand's z axis)
+    grips: { l: 0.15, r: 0.15 },
+    setHands(l = 0.15, r = 0.15) {
+      for (const [k, s] of SIDES) {
+        const g = k === 'l' ? l : r;
+        const C = fingerCurls(g);
+        for (const fn of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
+          const ax = hand[k][fn].axis;
+          for (let i = 0; i < 3; i++) j[k + fn + i].quaternion.setFromAxisAngle(new THREE.Vector3(...ax), C[fn][i]);
+        }
+      }
+    },
+    setMouth(v) { state.mouth = v; applyFace(); },
+    setBlink(v) { state.blink = v; applyFace(); },
+    setSquint(v) { state.squint = v; applyFace(); },
+    // eyes look at a world point (clamped to what eyes can do)
+    lookAt(target) {
+      for (const [k] of SIDES) {
+        const e = j['eye' + k];
+        e.rotation.set(0, 0, 0);
+        e.updateMatrixWorld(true);
+        const p = e.worldToLocal(target.clone());
+        const yaw = Math.max(-0.6, Math.min(0.6, Math.atan2(p.x, p.z)));
+        const pitch = Math.max(-0.4, Math.min(0.35, Math.atan2(p.y, Math.hypot(p.x, p.z))));
+        e.rotation.set(-pitch, yaw, 0, 'YXZ');
+      }
+    },
+    // small signs of life driven only by t: blinks and breathing
+    live(t, seed = 0, { breathe = true } = {}) {
+      const period = 3.1 + (seed % 3) * 0.7;
+      const ph = ((t + seed * 1.37) % period + period) % period;
+      const b = ph < 0.16 ? Math.sin((ph / 0.16) * Math.PI) : 0;
+      state.auto = b;
+      applyFace();
+      if (!breathe) return;
+      const br = Math.sin((t + seed) * 1.9) * 0.012;
+      j.chest.rotation.x += br; j.neck.rotation.x -= br * 0.6;
+    },
+    // where a held handle's axis passes through the closed hand (wrist space)
+    grip(side) { return GRIP[side].clone(); },
   };
   human.setPose({});
-  H.setMouth(0);
+  applyFace();
   return human;
 }
+// centre of the closed fist (wrist space): handles go through here along z
+export const GRIP = { l: new THREE.Vector3(-0.021, -0.078, 0.0), r: new THREE.Vector3(0.021, -0.078, 0.0) };
 
 // blend two pose objects
 export function lerpPose(a, b, t) {
