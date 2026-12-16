@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { materials } from './materials.js';
 import { rng } from './textures.js';
 import { rigTemplate, BIND, SIDES, JAW_PIVOT, SKIN_TONES, handFrames } from './body.js';
-import { skinGeometry, garmentGeometry, hairGeometry, browGeometry, eyeball, teeth, withColors, hoodGeometry, helmetGeometry } from './bodymesh.js';
+import { skinGeometry, garmentGeometry, hairGeometry, browGeometry, lashGeometry, eyeball, teeth, gums, blinkLidGeometry, BLINK_CLOSED, withColors, hoodGeometry, helmetGeometry } from './bodymesh.js';
+import { EYE } from './face.js';
 export { SKIN_TONES };
 
 // ---------- torso profile (radius by height in spine space) ----------
@@ -117,21 +118,64 @@ export function skinMaterial() {
     sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xff9a80),
     clearcoat: 0.08, clearcoatRoughness: 0.45, specularIntensity: 0.55,
   });
-  // cheap subsurface look: soften the light terminator and let a little warm light through
+  // Skin detail in the shader: pores and fine bumps from 3D noise on the bind-pose position (so they
+  // stick to the skin as it moves), faded out as they get smaller than a pixel so wide shots stay clean.
+  // Plus a cheap subsurface look: soften the light terminator and let a little warm light through.
   skin.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.025, 0.012);`);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSkinPos;\nattribute float skSmooth;\nvarying float vSkSmooth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinPos = position; vSkSmooth = skSmooth;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vSkinPos;
+varying float vSkSmooth;
+float skHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float skNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(skHash(i), skHash(i + vec3(1,0,0)), f.x), mix(skHash(i + vec3(0,1,0)), skHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(skHash(i + vec3(0,0,1)), skHash(i + vec3(1,0,1)), f.x), mix(skHash(i + vec3(0,1,1)), skHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float skHeight(vec3 p, float px) {
+  float pores = (1.0 - skNoise(p * 1700.0)) * 0.00007 * (1.0 - smoothstep(0.00012, 0.00035, px));
+  float fine = (skNoise(p * 420.0) + 0.5 * skNoise(p * 840.0)) * 0.00011 * (1.0 - smoothstep(0.0005, 0.0014, px));
+  return (pores + fine) * (1.0 - vSkSmooth);
+}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  float px = length(fwidth(vSkinPos));
+  float h = skHeight(vSkinPos, px);
+  vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp);
+  float hx = dFdx(h), hy = dFdy(h);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection;
+  normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
+}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= 0.88 + 0.24 * skNoise(vSkinPos * 60.0);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.025, 0.012);
+      // inside the mouth: no sheen or shine
+      reflectedLight.directSpecular *= 1.0 - 0.85 * vSkSmooth; reflectedLight.indirectSpecular *= 1.0 - 0.85 * vSkSmooth;
+      #ifdef USE_SHEEN
+      sheenSpecularDirect *= 1.0 - vSkSmooth; sheenSpecularIndirect *= 1.0 - vSkSmooth;
+      #endif`);
   };
   return skin;
 }
 function personMaterials(look) {
   const skin = skinMaterial();
   const hairTex = hairTexture();
-  const hair = new THREE.MeshPhysicalMaterial({ color: look.hair, roughness: 0.5, map: hairTex, bumpMap: hairTex, bumpScale: 1.5, sheen: 0.6, sheenColor: new THREE.Color(look.hair).lerp(new THREE.Color(0xffffff), 0.35), sheenRoughness: 0.35 });
+  // hair: strands run along the texture's v, and the highlight is stretched across them (anisotropy)
+  const hair = new THREE.MeshPhysicalMaterial({
+    color: look.hair, roughness: 0.58, map: hairTex, bumpMap: hairTex, bumpScale: 1.2, envMapIntensity: 0.3,
+    anisotropy: 0.3, anisotropyRotation: Math.PI / 2,
+    sheen: 0.4, sheenColor: new THREE.Color(look.hair).lerp(new THREE.Color(0xffffff), 0.3), sheenRoughness: 0.4,
+  });
   hair.map.colorSpace = THREE.NoColorSpace;
-  const brow = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.hair).multiplyScalar(0.85), roughness: 0.75 });
-  const teeth = new THREE.MeshPhysicalMaterial({ color: 0xeee6d6, roughness: 0.3, clearcoat: 0.5 });
-  return { skin, hair, brow, teeth };
+  const brow = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.hair).multiplyScalar(0.9), roughness: 0.6, vertexColors: true, side: THREE.DoubleSide });
+  const lash = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.hair).multiplyScalar(0.35), roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+  const teeth = new THREE.MeshPhysicalMaterial({ color: 0xe6dcc6, roughness: 0.28, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+  const gum = new THREE.MeshPhysicalMaterial({ color: 0xb8605c, roughness: 0.35, clearcoat: 0.4 });
+  return { skin, hair, brow, lash, teeth, gum };
 }
 const cloth = (hex, rough = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, vertexColors: true, ...extra });
 
@@ -221,10 +265,18 @@ export function makeHuman(outfit = 'plate', opts = {}) {
     for (const [k, s] of SIDES) {
       const br = new THREE.Mesh(browGeometry(s), P.brow); br.castShadow = true; j['brow' + k].add(br);
       j['eye' + k].add(eyeball(look.iris));
+      const lu = new THREE.Mesh(lashGeometry(s, true), P.lash); j['lid' + k].add(lu);               // upper lashes blink with the lid
+      j['lid' + k].add(new THREE.Mesh(coloured('blinklid' + s, blinkLidGeometry(s), look), P.skin));
+      const ll = new THREE.Mesh(lashGeometry(s, false), P.lash); ll.position.set(s * EYE.x, EYE.y, EYE.z); j.head.add(ll);
+      lu.castShadow = ll.castShadow = false;
     }
-    const tu = new THREE.Mesh(teeth(false), P.teeth); tu.position.set(0, 0.0532, -0.009); j.head.add(tu);
-    const tl = new THREE.Mesh(teeth(true), P.teeth); tl.position.set(-JAW_PIVOT[0], 0.0398 - JAW_PIVOT[1], -0.011 - JAW_PIVOT[2]); j.jaw.add(tl);
-    const tongue = sph(0.016, new THREE.MeshStandardMaterial({ color: 0x8a3a3a, roughness: 0.6 }), [0, 0.036 - JAW_PIVOT[1], 0.066 - JAW_PIVOT[2]], [1.15, 0.45, 1.5]);
+    // crowns just behind the lips: the upper edges sit above the line between the lips, the lower ones below it
+    for (const [geo, mat, lower] of [[teeth(false), P.teeth, false], [gums(false), P.gum, false], [teeth(true), P.teeth, true], [gums(true), P.gum, true]]) {
+      const m = new THREE.Mesh(geo, mat);
+      if (lower) { m.position.set(-JAW_PIVOT[0], 0.0396 - JAW_PIVOT[1], 0.0005 - JAW_PIVOT[2]); j.jaw.add(m); }
+      else { m.position.set(0, 0.049, 0.0); j.head.add(m); }   // incisal edges just below the lip line: they show as soon as the lips part
+    }
+    const tongue = sph(0.016, new THREE.MeshStandardMaterial({ color: 0x8a3a3a, roughness: 0.6 }), [0, 0.035 - JAW_PIVOT[1], 0.062 - JAW_PIVOT[2]], [1.1, 0.42, 1.5]);
     j.jaw.add(tongue);
   }
 
@@ -317,7 +369,7 @@ export function makeHuman(outfit = 'plate', opts = {}) {
     const v = state.mouth;
     j.jaw.rotation.set(v * 0.3, 0, 0);
     for (const [k, s] of SIDES) {
-      j['lid' + k].rotation.set(Math.min(0.85, Math.max(state.blink, state.auto) * 0.85 + state.squint * 0.3 + v * 0.18), 0, 0);
+      j['lid' + k].rotation.set(Math.min(BLINK_CLOSED, Math.max(state.blink, state.auto) * BLINK_CLOSED + state.squint * 0.25 + v * 0.1), 0, 0);
       j['brow' + k].position.set(s * 0.036, 0.131 - v * 0.0035 - state.squint * 0.002, 0.088);
       j['brow' + k].rotation.set(0, 0, -s * (v * 0.2 + state.squint * 0.12));
     }

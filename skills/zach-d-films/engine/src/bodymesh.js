@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { meshSDF, applyM, sstep, smin, smax, fbm3, noise3, sdRoundCone, sdEllipsoid, sdRoundBox, clamp } from './sdf.js';
 import { body, bindPose, rigTemplate, skinWeights, skinMasks, colorize, hairLineR, SIDES, EYE, handPrims, handEval } from './body.js';
+import { headSDF, lidCurves, BROW, browAt, slitY } from './face.js';
 
 export const BONE_NAMES = rigTemplate().map(b => b[0]);
 const BONE_INDEX = Object.fromEntries(BONE_NAMES.map((n, i) => [n, i]));
 
 // grid sizes (metres). Smaller is finer and slower to build.
-const RES = { body: 0.0055, head: 0.0018, hand: 0.0015, cloth: 0.0055, hair: 0.002 };
+const RES = { body: 0.0055, head: 0.001, hand: 0.0015, cloth: 0.0055, hair: 0.002 };
 
 // Geometry cache. The build tool (tools/build_people.mjs) fills it ahead of time and writes it to
 // assets/people; the page loads that with loadPeople(), so a render never waits for the sculpting.
@@ -147,6 +148,11 @@ function finish(mesh, { masks = false, aoField = null } = {}) {
 export function withColors(geo, look = null) {
   const g = new THREE.BufferGeometry();
   for (const n of ['position', 'normal', 'skinIndex', 'skinWeight', 'uv']) if (geo.attributes[n]) g.setAttribute(n, geo.attributes[n]);
+  if (geo.attributes.mask) {   // inside the mouth: no pores (the walls stretch when it opens)
+    const mk = geo.attributes.mask.array, n = mk.length / 7, sm = new Float32Array(n);
+    for (let i = 0; i < n; i++) sm[i] = mk[i * 7 + 3];
+    g.setAttribute('skSmooth', new THREE.BufferAttribute(sm, 1));
+  }
   g.setIndex(geo.index);
   const ao = geo.attributes.ao.array, n = ao.length, col = new Float32Array(n * 3);
   const mk = geo.attributes.mask?.array, c = [1, 1, 1], m = new Array(7);
@@ -209,11 +215,27 @@ function skinParts() {
         keep: (x, y, z) => wristY(k, x, y, z) < WRIST_CUT + 0.006,
       });
     });
+    const head = finish(headM, { masks: true });
+    closeLips(head);
     return {
-      body: finish(bodyM, { masks: true }), head: finish(headM, { masks: true }),
+      body: finish(bodyM, { masks: true }), head,
       hands: hands.map(h => finish(h, { masks: true })),
     };
   });
+}
+// The mesh needs a gap between the lips (so the jaw can open them), wider than a mesh cell. Once the
+// weights are worked out, the lip surfaces either side of it are drawn together so a closed mouth
+// looks closed; the jaw still pulls them apart.
+function closeLips(g) {
+  const P = g.attributes.position.array, H = bindPose().P.head;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i] - H[0], y = P[i + 1] - H[1], z = P[i + 2] - H[2], ax = Math.abs(x);
+    if (ax > 0.027 || z < 0.075) continue;
+    const d = y - slitY(x), t = Math.abs(d);
+    if (t > 0.0035) continue;
+    const w = (1 - clamp((t - 0.0013) / 0.0022)) * sstep(0.078, 0.088, z) * sstep(0.027, 0.023, ax);
+    P[i + 1] = H[1] + slitY(x) + Math.sign(d) * Math.max(0.0001, t - 0.00095 * w);
+  }
 }
 // the skin with everything a set of garments covers taken away
 export function skinGeometry(garments, { head = true } = {}) {
@@ -407,24 +429,24 @@ export function hoodGeometry() {
   });
 }
 
-// ---------- hair, brows (rigid, in bone space) ----------
+// ---------- hair, brows and lashes (rigid, in bone space) ----------
+// The hair is a shell over the head's own surface. Its thickness runs below zero just outside the
+// hairline, so the shell sinks under the skin there: the hairline is where they cross, with no ledge.
 export function hairGeometry(style = 'short') {
   return once('hair:' + style, () => {
-    const Hd = body().parts.head;
     const f = (x, y, z) => { // head space
-      const c0 = sdEllipsoid(x, y - 0.112, z + 0.006, 0.0752, 0.096, 0.1);
-      const c1 = sdEllipsoid(x, y - 0.1, z + 0.05, 0.068, 0.075, 0.066);
-      const c2 = sdEllipsoid(x, y - 0.148, z - 0.038, 0.062, 0.05, 0.056);
-      const cr = smin(smin(c0, c1, 0.03), c2, 0.03);
       const R = hairLineR([x, y, z]);
-      const inside = sstep(0, 0.022, -R);
+      if (R > 0.006) return Math.max(0.0005, R - 0.004);
+      // the shell rises steeply at the hairline (a thin wedge meshes as a jagged edge), then thickens over the crown
+      const edge = sstep(-0.0008, 0.011, -R), inside = sstep(-0.001, 0.016, -R);
       const top = sstep(0.13, 0.2, y) * sstep(-0.09, 0.05, z);
-      let thick = 0.0026 + inside * (0.0045 + 0.0105 * top);   // never thinner than a mesh cell at the hairline
-      thick += inside * (0.0016 * fbm3(x * 70, y * 70, z * 16, 3) + 0.00045 * fbm3(x * 260, y * 260, z * 40, 2));  // clumps and combed grooves
-      thick -= 0.0028 * Math.exp(-(((x - 0.026) / 0.0045) ** 2)) * top;                                          // side parting
-      return smax(cr - thick, R, 0.0025);   // a soft hairline edge
+      let thick = -0.0016 + 0.0052 * edge + inside * 0.0092 * top;
+      thick += inside * (0.0006 * fbm3(x * 32, y * 32, z * 32, 3) + 0.0002 * noise3(x * 650, y * 260, z * 90));   // locks, and grooves combed back
+      thick -= 0.0024 * Math.exp(-(((x - 0.026) / 0.0045) ** 2)) * top;                                            // side parting
+      const h = headSDF(x, y, z);
+      return Math.max(h - thick, R - 0.004, -0.02 - h);   // a shell: nothing deep inside the head
     };
-    const m = meshSDF(f, [-0.1, 0.02, -0.14], [0.1, 0.235, 0.13], RES.hair);
+    const m = meshSDF(f, [-0.1, 0.02, -0.14], [0.1, 0.235, 0.13], 0.0014);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
@@ -439,28 +461,134 @@ export function hairGeometry(style = 'short') {
     return g;
   });
 }
+// small deterministic random numbers
+function prng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function headNormal(x, y, z) { const e = 0.0002; return nrm([headSDF(x + e, y, z) - headSDF(x - e, y, z), headSDF(x, y + e, z) - headSDF(x, y - e, z), headSDF(x, y, z + e) - headSDF(x, y, z - e)]); }
+// hairs as thin tapered ribbons: each { pts: [[x,y,z]..], w0, w1, side: [x,y,z] (width direction), n: normal, tone }
+function strandGeometry(strands, origin) {
+  const pos = [], nor = [], col = [], idx = [];
+  for (const h of strands) {
+    const base = pos.length / 3, K = h.pts.length - 1;
+    for (let k = 0; k <= K; k++) {
+      const w = (h.w0 + (h.w1 - h.w0) * (k / K)) / 2, p = h.pts[k];
+      for (const sg of [-1, 1]) {
+        pos.push(p[0] + h.side[0] * w * sg - origin[0], p[1] + h.side[1] * w * sg - origin[1], p[2] + h.side[2] * w * sg - origin[2]);
+        nor.push(...h.n); col.push(h.tone, h.tone, h.tone);
+      }
+      if (k < K) { const a = base + k * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  return g;
+}
+// eyebrow: ~240 hairs rooted on the brow ridge along BROW. Inner hairs grow upward, the rest sweep
+// out toward the temple, upper and lower rows lean toward the middle; they lie close to the skin.
 export function browGeometry(s) {
   return once('brow' + s, () => {
-    const o = [s * 0.036, 0.131, 0.088];   // brow bone origin (head space)
-    const B = body(), HM = bindPose().M.head;
-    // brow line (x, y in head space), each point pushed out onto the skin
-    const line = [[0.0125, 0.1252], [0.023, 0.1292], [0.034, 0.131], [0.045, 0.1302], [0.0555, 0.1262]];
-    const pts = line.map(([x, y]) => {
-      let z = 0.14;
-      for (let i = 0; i < 200; i++) { const w = applyM(HM, s * x, y, z); const d = B.headD(w[0], w[1], w[2]); if (d < 0.0004) break; z -= Math.max(0.0002, d * 0.8); }
-      return [s * x - o[0], y - o[1], z + 0.0004 - o[2]];
-    });
-    const rad = [0.0031, 0.0032, 0.0027, 0.002, 0.0011];
-    const f = (x, y, z) => {
-      let d = Infinity;
-      for (let i = 0; i < pts.length - 1; i++) d = smin(d, sdRoundCone(x, y, z * 1.6, [pts[i][0], pts[i][1], pts[i][2] * 1.6], [pts[i + 1][0], pts[i + 1][1], pts[i + 1][2] * 1.6], rad[i], rad[i + 1]), 0.0015);
-      return d + 0.00035 * fbm3(x * 1400, y * 3000, z * 1400, 2);
-    };
-    const m = meshSDF(f, [-0.03, -0.012, -0.022], [0.03, 0.01, 0.025], 0.0006, { coarse: 3 });
+    const rnd = prng(s > 0 ? 101 : 202), strands = [];
+    const x0 = BROW[0][0], x1 = BROW[BROW.length - 1][0];
+    for (let i = 0; i < 520; i++) {
+      const ax = x0 + (x1 - x0) * Math.pow(rnd(), 1.12);
+      const b = browAt(ax); if (!b) continue;
+      const v = rnd() * 2 - 1, y = b.y + v * b.h * 0.95, x = s * ax;
+      let z = 0.14; for (let j = 0; j < 400; j++) { const d = headSDF(x, y, z); if (d < 0.00004) break; z -= Math.max(0.00004, d * 0.9); }
+      const n = headNormal(x, y, z);
+      const a = 1.3 * (1 - sstep(0.0, 0.32, b.t)) + 0.22 * sstep(0.0, 0.32, b.t) - 0.42 * sstep(0.55, 1.0, b.t) - v * 0.32 + (rnd() - 0.5) * 0.35;
+      const d2 = [s * Math.cos(a), Math.sin(a), 0];
+      const t = nrm([d2[0] - n[0] * dt(d2, n), d2[1] - n[1] * dt(d2, n), d2[2] - n[2] * dt(d2, n)]);
+      const len = (0.0042 + 0.0028 * rnd()) * (1 - 0.3 * sstep(0.7, 1.0, b.t)) * (1 - 0.25 * Math.abs(v));
+      const pts = [[x - n[0] * 0.0001, y - n[1] * 0.0001, z - n[2] * 0.0001]];
+      for (let k = 1; k <= 4; k++) {
+        const lift = 0.3 - 0.06 * k;                         // leaves the skin, then bends back toward it
+        const dk = nrm([t[0] + n[0] * lift, t[1] + n[1] * lift, t[2] + n[2] * lift]);
+        const p = pts[k - 1]; pts.push([p[0] + dk[0] * len / 4, p[1] + dk[1] * len / 4, p[2] + dk[2] * len / 4]);
+      }
+      strands.push({ pts, w0: 0.0003, w1: 0.00006, side: nrm(crs(t, n)), n, tone: 0.7 + 0.5 * rnd() });
+    }
+    return strandGeometry(strands, [s * 0.036, 0.131, 0.088]);
+  });
+}
+// eyelashes, in eye space (origin at the eye centre). Upper lashes ride on the lid bone and curl up;
+// lower ones are shorter and point down. Each root sits on the front edge of the lid margin.
+export function lashGeometry(s, upper) {
+  return once('lash' + s + (upper ? 'u' : 'l'), () => {
+    const rnd = prng((s > 0 ? 7 : 9) + (upper ? 0 : 100)), strands = [], N = upper ? 64 : 30, R = EYE.r;
+    for (let i = 0; i < N; i++) {
+      const u = -0.93 + 1.86 * (i + 0.2 + 0.6 * rnd()) / N;
+      const hw = u < 0 ? lidCurves(-1).hw : lidCurves(1).hw, xp = u * hw;
+      const c = lidCurves(xp), yp = upper ? c.up + 0.00035 : c.lo - 0.00035;
+      const e = nrm([xp, yp, Math.sqrt(Math.max(1e-8, R * R - xp * xp - yp * yp))]);
+      const H = r => headSDF(s * (EYE.x + e[0] * r), EYE.y + e[1] * r, EYE.z + e[2] * r);
+      let r = R + 0.0004; while (r < R + 0.006 && H(r) < 0) r += 0.00005;
+      const root = [s * e[0] * (r - 0.0003), e[1] * (r - 0.0003), e[2] * (r - 0.0003)];
+      const out = [s * e[0], e[1], e[2]], up = [0, upper ? 1 : -1, 0], lat = [s * Math.max(0, u) * 0.5, 0, 0];
+      const len = (upper ? 0.0068 * (1 - 0.45 * u * u) : 0.0032 * (1 - 0.5 * u * u)) * (0.85 + 0.3 * rnd());
+      const pts = [root];
+      for (let k = 1; k <= 5; k++) {
+        const curl = (upper ? -0.12 : 0.15) + (upper ? 0.12 : 0.08) * k;  // out from the lid, then curling up
+        const dk = nrm([out[0] + up[0] * curl + lat[0], out[1] + up[1] * curl, out[2] + up[2] * curl]);
+        const p = pts[k - 1]; pts.push([p[0] + dk[0] * len / 5, p[1] + dk[1] * len / 5, p[2] + dk[2] * len / 5]);
+      }
+      const d0 = nrm([pts[1][0] - root[0], pts[1][1] - root[1], pts[1][2] - root[2]]), side = nrm(crs(d0, out));
+      strands.push({ pts, w0: upper ? 0.0002 : 0.00014, w1: 0.00004, side, n: nrm(crs(side, d0)), tone: 0.8 + 0.3 * rnd() });
+    }
+    return strandGeometry(strands, [0, 0, 0]);
+  });
+}
+
+// The closing eyelid, in eye space (origin at the eye centre): a thin shell just over the eyeball whose
+// lower edge follows the upper lid margin. At rest it lies hidden inside the upper lid; the lid bone
+// turns it down over the eye to blink (with the upper lashes). The skin itself never deforms.
+export const BLINK_CLOSED = 0.78;   // radians of lid-bone turn that close the eye
+export function blinkLidGeometry(s) {
+  return once('blinklid' + s, () => {
+    const R = EYE.r, Rs = R + 0.0009, C = 44, Rw = 14, cover = 1.05;
+    const pos = [], nor = [], idx = [], mk = [], ao = [];
+    const x0 = -lidCurves(-1).hw * 1.12, x1 = lidCurves(1).hw * 1.12;   // a little past the corners, tucked into them
+    for (let i = 0; i <= C; i++) {
+      const xp = x0 + (x1 - x0) * (i / C), c = lidCurves(xp);
+      const zp = Math.sqrt(Math.max(1e-9, R * R - xp * xp - c.up * c.up));
+      const phi0 = Math.atan2(c.up, zp) + 0.03;               // just inside the lid margin
+      // skin exit radius along a ray from the eye centre (the lid's outer surface there)
+      const out = phi => {
+        let inside = false;
+        for (let r = R; r < R + 0.008; r += 0.00005) {
+          const rr = Math.sqrt(Math.max(1e-9, r * r - xp * xp));
+          const d = headSDF(s * (EYE.x + xp * r / R), EYE.y + rr * Math.sin(phi), EYE.z + rr * Math.cos(phi));
+          if (d < 0) inside = true; else if (inside) return r;
+        }
+        return R + 0.003;
+      };
+      // as thick as the lid margin, so the closed lid sits flush with the skin around it
+      const rMargin = out(phi0);
+      for (let j = 0; j <= Rw; j++) {
+        const a = cover * (j / Rw), phi = phi0 + a;
+        let rad = Math.max(Rs, rMargin - 0.0003);                // flush with the lid skin, clears the cornea
+        if (j > 0) rad = Math.min(rad, out(phi) - 0.0004);   // stays under the skin at rest
+        const x = xp * rad / R, rho = Math.sqrt(Math.max(1e-9, rad * rad - x * x));
+        const p = [s * x, rho * Math.sin(phi), rho * Math.cos(phi)], l = Math.hypot(...p);
+        pos.push(...p); nor.push(p[0] / l, p[1] / l, p[2] / l);
+        mk.push(0, 0.1, 0, 0, 0, 0.3, 0); ao.push(0.85 + 0.15 * (j / Rw));
+      }
+    }
+    for (let i = 0; i < C; i++) for (let j = 0; j < Rw; j++) {
+      const a = i * (Rw + 1) + j, b = a + Rw + 1;
+      if (s > 0) idx.push(a, b, a + 1, b, b + 1, a + 1); else idx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
-    g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+    g.setAttribute('mask', new THREE.BufferAttribute(new Float32Array(mk), 7));
+    g.setAttribute('ao', new THREE.BufferAttribute(new Float32Array(ao), 1));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    g.computeVertexNormals();
     return g;
   });
 }
@@ -476,7 +604,7 @@ function eyeTexture(irisHex) {
     const irisRGB = [ir.r * 255, ir.g * 255, ir.b * 255].map(v => Math.pow(v / 255, 1 / 2.2) * 255);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const th = (y / S) * Math.PI, ph = (x / S) * Math.PI * 2;
-      const r = th / 0.7;                    // 1 at the iris edge
+      const r = th / 0.56;                   // 1 at the iris edge (12.6 mm across)
       let col;
       if (r < 0.42) col = [8, 6, 6];
       else if (r < 1) {
@@ -485,8 +613,8 @@ function eyeTexture(irisHex) {
         col = irisRGB.map(v => Math.min(255, v * fib * ring));
       } else {
         const vein = Math.max(0, Math.sin(ph * 9 + th * 14) * Math.sin(ph * 23 - th * 9)) ** 6 * 70 * sstep(1.5, 3.2, r);
-        const shade = 248 - 30 * sstep(1.2, 4.5, r);
-        col = [shade, shade - 6 - vein * 0.8, shade - 10 - vein];
+        const shade = 236 - 34 * sstep(1.2, 4.2, r);
+        col = [shade, shade - 8 - vein * 0.8, shade - 14 - vein];
       }
       const o = (y * S + x) * 4; D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
     }
@@ -506,18 +634,61 @@ export function eyeball(irisHex = 0x5a3b22) {
   g.add(cornea);
   return g;
 }
+// Teeth: each one a rounded crown set along the dental arch (local space: arch centre at z .06,
+// y 0 at the middle of the crowns; upper crowns hang down from the gum, lower ones stand up).
+// Widths are adult crown widths: incisors, canine, premolars, first molar.
+const TEETH = {
+  upper: { R: 0.0262, w: [0.0043, 0.0033, 0.0038, 0.0035, 0.0034, 0.005], h: [0.0049, 0.0042, 0.0052, 0.0042, 0.004, 0.0036], t: 0.0032 },
+  lower: { R: 0.0232, w: [0.0027, 0.003, 0.0034, 0.0035, 0.0035, 0.0055], h: [0.0043, 0.0042, 0.0048, 0.0041, 0.0039, 0.0035], t: 0.003 },
+};
+function toothLayout(lower) {
+  const T = lower ? TEETH.lower : TEETH.upper, out = [];
+  let sArc = 0;
+  for (let i = 0; i < T.w.length; i++) {
+    const c = sArc + T.w[i]; sArc = c + T.w[i];
+    const a = c / T.R;
+    for (const sg of [1, -1]) out.push({ a: sg * a, w: T.w[i] * 0.9, h: T.h[i], t: T.t * (i > 2 ? 1.35 : 1), front: i < 3, R: T.R - (i > 2 ? 0.0012 * (i - 2) : 0) });
+  }
+  return out;
+}
 export function teeth(lower) {
   return once('teeth' + lower, () => {
+    const L = toothLayout(lower), sg = lower ? -1 : 1;
     const f = (x, y, z) => {
-      // arch of teeth following the lip curve, rounded per tooth
-      const a = Math.atan2(x, z - 0.06);
-      const R = Math.hypot(x, z - 0.06);
-      const ring = Math.abs(R - 0.03) - 0.0035;
-      const hgt = Math.abs(y) - 0.0048 + 0.0012 * Math.abs(Math.cos(a * 11.5)) * sstep(0.003, 0.0045, Math.abs(y));
-      const arc = Math.abs(a) - 0.95;
-      return Math.max(ring, hgt, arc) - 0.0008;
+      let d = Infinity;
+      for (const q of L) {
+        const ca = Math.cos(q.a), sa = Math.sin(q.a);
+        const px = x - q.R * sa, pz = z - (0.06 + q.R * ca);
+        const u = px * ca - pz * sa, w = px * sa + pz * ca;
+        const yy = y * sg;                                    // + toward the gum
+        const neck = 1 - 0.22 * sstep(0.0, q.h, yy);          // crowns narrow toward the gum
+        // incisors and canines thin to a biting edge; the face toward the lips bulges a little
+        const th = q.front ? q.t * (0.42 + 0.58 * sstep(-q.h, q.h * 0.5, yy)) : q.t;
+        const t = sdRoundBox(u / neck, yy, w + q.t - th + 0.0004 * (u / q.w) ** 2, q.w, q.h, th, Math.min(th, 0.0014)) * neck;
+        d = Math.min(d, t);
+      }
+      return d;
     };
-    const m = meshSDF(f, [-0.04, -0.008, 0.02], [0.04, 0.008, 0.1], 0.0008, { coarse: 3 });
+    const m = meshSDF(f, [-0.042, -0.009, 0.02], [0.042, 0.009, 0.1], 0.0004, { coarse: 3 });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));
+    g.setIndex(new THREE.BufferAttribute(m.indices, 1));
+    return g;
+  });
+}
+// the gum along the arch, scalloped round the necks of the teeth (same space as teeth())
+export function gums(lower) {
+  return once('gums' + lower, () => {
+    const L = toothLayout(lower), T = lower ? TEETH.lower : TEETH.upper, sg = lower ? -1 : 1;
+    const f = (x, y, z) => {
+      const yy = y * sg, rr = Math.hypot(x, z - 0.06), a = Math.atan2(x, z - 0.06);
+      let edge = 0.0048;                                      // gum line, lowest between the teeth
+      for (const q of L) edge = Math.min(edge, 0.0048 - 0.0016 * Math.exp(-(((a - q.a) * q.R / q.w) ** 2)) + 0.0);
+      const band = smax(smax(Math.abs(rr - T.R + 0.0004) - T.t - 0.0012, edge - 0.0006 - yy, 0.0015), Math.max(yy - 0.0095, Math.abs(a) - 1.45), 0.002);
+      return band - 0.0008;
+    };
+    const m = meshSDF(f, [-0.045, -0.012, 0.015], [0.045, 0.012, 0.1], 0.0005, { coarse: 3 });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3));

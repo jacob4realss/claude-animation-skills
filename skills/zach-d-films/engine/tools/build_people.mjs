@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-export const SOURCES = ['src/sdf.js', 'src/body.js', 'src/bodymesh.js'];
+export const SOURCES = ['src/sdf.js', 'src/face.js', 'src/body.js', 'src/bodymesh.js'];
 export function sourceHash() {
   const h = crypto.createHash('sha1');
   for (const f of SOURCES) h.update(fs.readFileSync(path.join(ROOT, f)));
@@ -20,7 +20,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('sculpting the people (once)');
   step('skin', () => { M.skinGeometry(['shirt', 'pants', 'shoes']); M.skinGeometry([]); });
   for (const g of ['shirt', 'pants', 'shoes', 'gloves', 'cowl']) step(g, () => M.garmentGeometry(g));
-  step('hair, brows, teeth', () => { M.hairGeometry(); M.browGeometry(1); M.browGeometry(-1); M.teeth(false); M.teeth(true); M.hoodGeometry(); });
+  step('hair, brows, lashes, teeth', () => { M.hairGeometry(); for (const s of [1, -1]) { M.browGeometry(s); M.lashGeometry(s, true); M.lashGeometry(s, false); } M.teeth(false); M.teeth(true); M.hoodGeometry(); });
   step('knight', () => { M.helmetGeometry(); for (const g of ['shirt', 'pants']) M.garmentGeometry(g, { plate: true }); });
   step('gun hand', () => { M.gunHandGeometry('skin'); M.gunHandGeometry('sleeve'); });
   const { index, bin } = M.packCache();

@@ -21,7 +21,8 @@ export const FINGERS = [
 // thumb chain in wrist space for the left hand (x is mirrored for the right): CMC, MCP, IP, tip
 const THUMB = [[-0.006, -0.018, 0.022], [-0.014, -0.047, 0.041], [-0.017, -0.07, 0.051], [-0.018, -0.09, 0.056]];
 const THUMB_R = [0.0135, 0.0112, 0.0096, 0.0084];
-export const EYE = { x: 0.0318, y: 0.111, z: 0.071, r: 0.0122 };
+import { EYE, headSDF, hairLineR, faceMasks } from './face.js';
+export { EYE, hairLineR };
 export const JAW_PIVOT = [0, 0.083, 0.004];
 
 // bones: [name, parent, offset]
@@ -246,90 +247,10 @@ export function body() {
     Lg.push(P_box(k + 'An', [s * 0.008, -0.039, 0.15], [0.044, 0.012, 0.036], 0.011, 'toe'));
     parts.leg[k] = Lg;
   }
-  // head (head bone space)
-  const Hd = parts.head;
-  const he = (c, r, tag = 'head', rot) => P_ell('head', c, r, tag, rot);
-  Hd.cran = [
-    he([0, 0.112, -0.006], [0.0752, 0.096, 0.1]),        // braincase
-    he([0, 0.1, -0.05], [0.068, 0.075, 0.066]),          // occiput
-    he([0, 0.148, 0.038], [0.062, 0.05, 0.056]),         // forehead
-  ];
-  Hd.face = [
-    he([0, 0.086, 0.03], [0.06, 0.058, 0.066]),          // midface
-    he([0, 0.051, 0.054], [0.04, 0.034, 0.049], 'jawm'),  // muzzle under the lips
-    he([0, 0.026, 0.036], [0.045, 0.034, 0.055], 'jawm'), // mandible body
-    he([0, 0.007, 0.08], [0.021, 0.019, 0.014], 'chin'),
-    P_cone('head', [-0.041, 0.1305, 0.083], [0.041, 0.1305, 0.083], 0.0105, 0.0105, 'brow'),
-    he([0, 0.126, 0.091], [0.015, 0.0105, 0.0095], 'brow'),
-  ];
-  for (const s of [1, -1]) {
-    Hd.face.push(P_cone('head', [s * 0.0465, 0.03, -0.012], [s * 0.0145, -0.001, 0.08], 0.0135, 0.012, 'jawm'));  // jaw line
-    Hd.face.push(he([s * 0.0455, 0.034, -0.01], [0.015, 0.021, 0.019], 'jawm'));                                       // jaw angle
-    Hd.face.push(he([s * 0.053, 0.099, 0.051], [0.019, 0.0105, 0.023], 'cheekbone'));
-    Hd.face.push(he([s * 0.034, 0.07, 0.066], [0.018, 0.018, 0.018], 'cheek'));
-  }
-  Hd.nose = [
-    P_cone('head', [0, 0.121, 0.0925], [0, 0.0855, 0.1115], 0.0074, 0.0092, 'nose'),
-    he([0, 0.0795, 0.1125], [0.0102, 0.0096, 0.0102], 'nose'),
-    he([0.0112, 0.0738, 0.1025], [0.0076, 0.0072, 0.0082], 'nose'), he([-0.0112, 0.0738, 0.1025], [0.0076, 0.0072, 0.0082], 'nose'),
-    he([0, 0.0712, 0.106], [0.0045, 0.005, 0.007], 'nose'),
-  ];
-  Hd.nostril = [he([0.0058, 0.0686, 0.1005], [0.0028, 0.0016, 0.0042], 'nostril', [1.15, 0, 0]), he([-0.0058, 0.0686, 0.1005], [0.0028, 0.0016, 0.0042], 'nostril', [1.15, 0, 0])];
-  Hd.lips = [he([0, 0.0512, 0.0998], [0.0228, 0.0058, 0.0088], 'lipU', [-0.25, 0, 0]), he([0, 0.0407, 0.0982], [0.0198, 0.0068, 0.0088], 'lipL', [0.25, 0, 0])];
-  Hd.ears = [];
-  for (const s of [1, -1]) {
-    const c = [s * 0.0735, 0.097, -0.014];
-    Hd.ears.push({ s, out: he(c, [0.0085, 0.0285, 0.0172], 'ear', [-0.18, s * 0.12, 0]), cup: he([s * 0.0795, 0.095, -0.012], [0.0055, 0.0175, 0.0105], 'ear', [-0.18, s * 0.12, 0]) });
-  }
-  const HInv = BP.Inv.head;
-
-  // ---- head evaluation in head space (q = head-local point)
-  function headLocal(x, y, z) {
-    const q = applyM(HInv, x, y, z); return q;
-  }
-  const eyeC = s => [s * EYE.x, EYE.y, EYE.z];
-  function headD(x, y, z) {
-    let d = Infinity;
-    for (const p of Hd.cran) d = smin(d, p.d(x, y, z), 0.03);
-    let f = Infinity;
-    for (const p of Hd.face) f = smin(f, p.d(x, y, z), 0.022);
-    d = smin(d, f, 0.03);
-    let n = Infinity; for (const p of Hd.nose) n = smin(n, p.d(x, y, z), 0.007);
-    d = smin(d, n, 0.008);
-    for (const p of Hd.nostril) d = smax(d, -p.d(x, y, z), 0.0025);
-    let lp = smin(Hd.lips[0].d(x, y, z), Hd.lips[1].d(x, y, z), 0.003);
-    d = smin(d, lp, 0.0055);
-    for (const e of Hd.ears) { const ear = smax(e.out.d(x, y, z), -e.cup.d(x, y, z), 0.003); d = smin(d, ear, 0.0045); }
-    const q = headLocal(x, y, z);
-    // eyes: socket, lids, eyeball hole
-    for (const s of [1, -1]) {
-      const c = eyeC(s);
-      const ex = q[0] - c[0], ey = q[1] - c[1], ez = q[2] - c[2];
-      const socket = sdEllipsoid(ex, ey + 0.0005, ez - 0.012, 0.0185, 0.0128, 0.0125);
-      d = smax(d, -socket, 0.004);
-      const r = Math.hypot(ex, ey, ez);
-      const shell = Math.abs(r - (EYE.r + 0.0021)) - 0.0017;
-      // almond opening seen from the front: outer corner a little higher, upper lid over the top of the iris
-      const xs = s * ex;
-      const hw = 0.0128;
-      const u = clamp(xs / hw, -1, 1);
-      const mid = -0.0002 + 0.001 * xs / hw;
-      const halfH = 0.0052 * Math.pow(Math.max(0, 1 - u * u), 0.62);
-      const open = Math.max(Math.abs(ey - mid) - halfH, Math.abs(xs) - hw);
-      let lid = Math.max(shell, -open, -(ez + 0.004));
-      lid = Math.max(lid, sdEllipsoid(ex, ey, ez - 0.006, 0.02, 0.016, 0.02));
-      d = smin(d, lid, 0.003);
-      d = Math.max(d, -(r - (EYE.r + 0.0004)));
-    }
-    // mouth slit + cavity
-    {
-      const mx = q[0], my = q[1] - 0.0462, mz = q[2];
-      const slit = sdEllipsoid(mx, my, mz - 0.098, 0.0242, 0.00125, 0.03);
-      const cav = sdEllipsoid(mx, q[1] - 0.045, mz - 0.07, 0.0215, 0.0135, 0.029);
-      d = Math.max(d, -Math.min(slit, cav));
-    }
-    return d;
-  }
+  // head: the sculpt in face.js, evaluated in head space (the head bone is unrotated in the bind pose)
+  const HP = BP.P.head;
+  const headLocal = (x, y, z) => [x - HP[0], y - HP[1], z - HP[2]];
+  const headD = (x, y, z) => headSDF(x - HP[0], y - HP[1], z - HP[2]);
 
   // ---- hand evaluation in world
   function handD(k, x, y, z) {
@@ -470,13 +391,7 @@ export function skinWeights(x, y, z, near) {
     let wj = sstep(lineY + band, lineY - band, q[1]);
     wj *= sstep(-0.035, 0.005, q[2]);
     if (wj > 0) { w.set('head', hw * (1 - wj)); add('jaw', hw * wj); }
-    for (const [k, s] of SIDES) {
-      const ex = q[0] - s * EYE.x, ey = q[1] - EYE.y, ez = q[2] - EYE.z;
-      const r = Math.hypot(ex, ey, ez);
-      const wl = sstep(EYE.r + 0.0062, EYE.r + 0.0035, r) * sstep(-0.0005, 0.0035, ey) * sstep(-0.006, 0.0, ez);
-      const h = w.get('head') || 0;
-      if (wl > 0 && h > 0) { w.set('head', h * (1 - wl)); add('lid' + k, h * wl); }
-    }
+    // (the eyelids do not deform the skin: a separate lid shell closes over the eye, see blinkLidGeometry)
   }
   // top 4, normalised
   const arr = [...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -487,19 +402,6 @@ export function skinWeights(x, y, z, near) {
 // ======================================================================================
 // Skin colour (linear RGB)
 // ======================================================================================
-// hairline in head space: negative where hair grows
-const HL = [[0, 0.156], [0.35, 0.159], [0.62, 0.146], [0.95, 0.121], [1.22, 0.086], [1.42, 0.09], [1.62, 0.125], [2.15, 0.125], [2.5, 0.072], [Math.PI, 0.042]];
-export function hairLineR(q) {
-  const th = Math.abs(Math.atan2(q[0], q[2] - 0.0));
-  let i = 0; while (i < HL.length - 2 && th > HL[i + 1][0]) i++;
-  const t = sstep(HL[i][0], HL[i + 1][0], th);
-  let hl = HL[i][1] + (HL[i + 1][1] - HL[i][1]) * t;
-  hl += 0.003 * noise3(q[0] * 260, q[1] * 260, q[2] * 260);            // an uneven edge
-  let R = hl - q[1];
-  for (const s of [1, -1]) R = Math.max(R, 0.02 - Math.hypot((q[0] - s * 0.0745) * 0.8, q[1] - 0.098, q[2] + 0.014));
-  return R;
-}
-
 // per-vertex masks the skin colour is mixed from (look-independent, so they can be cached):
 // [mottle, redness, lips, mouth inside, stubble zone, lid shade, inner eye corner]
 export function skinMasks(x, y, z, near) {
@@ -509,28 +411,8 @@ export function skinMasks(x, y, z, near) {
   // which flips sharply), and fade out smoothly down the neck
   const q = body().headLocal(x, y, z);
   if (y > 1.3 && Math.abs(x) < 0.16 && !(near.tag === 'finger' || near.tag === 'palm')) {
-    const ax = Math.abs(q[0]);
-    const cheek = Math.exp(-(((ax - 0.042) / 0.018) ** 2 + ((q[1] - 0.07) / 0.02) ** 2)) * sstep(0.04, 0.07, q[2]);
-    const nose = Math.exp(-((q[0] / 0.012) ** 2 + ((q[1] - 0.08) / 0.013) ** 2)) * sstep(0.1, 0.118, q[2]);
-    const ear = sstep(0.068, 0.08, ax) * sstep(0.02, -0.01, q[2]) * sstep(0.06, 0.08, q[1]) * sstep(0.14, 0.12, q[1]);
-    m[1] = clamp(cheek * 0.1 + nose * 0.16 + ear * 0.18);
-    const lipU = Math.max(0, 1 - Math.hypot(q[0] / 0.025, (q[1] - 0.0515) / 0.0085, (q[2] - 0.0965) / 0.013));
-    const lipL = Math.max(0, 1 - Math.hypot(q[0] / 0.022, (q[1] - 0.0405) / 0.0095, (q[2] - 0.0945) / 0.013));
-    const lipK = sstep(0.0, 0.25, Math.max(lipU, lipL)) * sstep(0.07, 0.085, q[2]);
-    m[2] = lipK;
-    const inMouth = sstep(0.093, 0.085, q[2]) * sstep(0.03, 0.02, ax) * sstep(0.025, 0.035, q[1]) * sstep(0.066, 0.058, q[1]);
-    m[3] = inMouth;
-    const jawZone = sstep(0.066, 0.05, q[1]) * sstep(-0.03, 0.0, q[2]) * (1 - lipK) * (1 - inMouth) * sstep(-0.045, -0.015, q[1] + 0.05 * sstep(0.02, 0.05, q[2]));
-    const upperLip = Math.exp(-((q[0] / 0.024) ** 2 + ((q[1] - 0.06) / 0.006) ** 2)) * sstep(0.08, 0.1, q[2]) * (1 - lipK);
-    m[4] = clamp(jawZone * 0.75 + upperLip * 0.7) * (0.85 + 0.15 * noise3(x * 1400, y * 1400, z * 1400));
-    const hr = hairLineR(q);   // fine hair and scalp showing just under the hairline
-    m[4] = Math.max(m[4], sstep(0.009, -0.002, hr) * 0.9);
-    for (const s of [1, -1]) {
-      const ex = q[0] - s * EYE.x, ey = q[1] - EYE.y, ez = q[2] - EYE.z;
-      const r = Math.hypot(ex, ey, ez);
-      m[5] = Math.max(m[5], sstep(0.019, 0.0145, r) * sstep(-0.008, 0.0, ez) * 0.22);
-      m[6] = Math.max(m[6], Math.exp(-((((s * ex) + 0.0135) / 0.003) ** 2) - (ey / 0.003) ** 2) * sstep(-0.004, 0.004, ez) * 0.3);
-    }
+    const fm = faceMasks(q);
+    for (let i = 0; i < 6; i++) m[i + 1] = fm[i];
   }
   if (near.tag === 'finger' || near.tag === 'palm') m[1] = Math.max(m[1], near.prim && near.prim.seg === 2 ? 0.2 : 0.1);
   return m;
@@ -539,7 +421,7 @@ const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
 export const SKIN_TONES = { light: 0xe6b9a1, medium: 0xcf9f86, tan: 0xb4805f, brown: 0x8c5d42, dark: 0x5f3d2b };
 // linear RGB of one vertex from its masks and a look { tone, stubble, lips }
 export function colorize(m, { tone = SKIN_TONES.medium, stubble = 0.5, lips = 0xa9605a } = {}, out = [0, 0, 0]) {
-  const base = lin(tone), red = lin(0xc4685a), dark = lin(0x6b4a3c), lipC = lin(lips), cav = lin(0x4a1414), stub = lin(0x2e2620), pink = lin(0xc77070);
+  const base = lin(tone), red = lin(0xc4685a), dark = lin(0x6b4a3c), lipC = lin(lips), cav = lin(0x160505), stub = lin(0x2e2620), pink = lin(0xc77070);
   for (let i = 0; i < 3; i++) {
     let c = base[i] * (1 + m[0] * 0.06);
     c += (red[i] - c) * m[1];
