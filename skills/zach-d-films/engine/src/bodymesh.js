@@ -440,7 +440,7 @@ export function hairGeometry(style = 'short') {
       // the shell rises steeply at the hairline (a thin wedge meshes as a jagged edge), then thickens over the crown
       const edge = sstep(-0.0008, 0.011, -R), inside = sstep(-0.001, 0.016, -R);
       const top = sstep(0.13, 0.2, y) * sstep(-0.09, 0.05, z);
-      let thick = -0.0016 + 0.0052 * edge + inside * 0.0092 * top;
+      let thick = -0.0014 + 0.0036 * edge + inside * 0.0105 * top;   // thin at the sides and hairline, fuller on top
       thick += inside * (0.0006 * fbm3(x * 32, y * 32, z * 32, 3) + 0.0002 * noise3(x * 650, y * 260, z * 90));   // locks, and grooves combed back
       thick -= 0.0024 * Math.exp(-(((x - 0.026) / 0.0045) ** 2)) * top;                                            // side parting
       const h = headSDF(x, y, z);

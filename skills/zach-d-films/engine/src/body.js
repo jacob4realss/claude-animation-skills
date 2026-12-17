@@ -421,7 +421,7 @@ const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
 export const SKIN_TONES = { light: 0xe6b9a1, medium: 0xcf9f86, tan: 0xb4805f, brown: 0x8c5d42, dark: 0x5f3d2b };
 // linear RGB of one vertex from its masks and a look { tone, stubble, lips }
 export function colorize(m, { tone = SKIN_TONES.medium, stubble = 0.5, lips = 0xa9605a } = {}, out = [0, 0, 0]) {
-  const base = lin(tone), red = lin(0xc4685a), dark = lin(0x6b4a3c), lipC = lin(lips), cav = lin(0x160505), stub = lin(0x2e2620), pink = lin(0xc77070);
+  const base = lin(tone), red = lin(0xc4685a), dark = lin(0x6b4a3c), lipC = lin(lips), cav = lin(0x160505), stub = lin(0x2e2620);
   for (let i = 0; i < 3; i++) {
     let c = base[i] * (1 + m[0] * 0.06);
     c += (red[i] - c) * m[1];
@@ -430,7 +430,7 @@ export function colorize(m, { tone = SKIN_TONES.medium, stubble = 0.5, lips = 0x
     const st = clamp(m[4] * stubble);
     c += ((c + (stub[i] - c) * 0.55) - c) * st;
     c += ((c + (dark[i] - c) * 0.35) - c) * m[5];
-    c += (pink[i] - c) * m[6];
+    c += (base[i] * [1.0, 0.7, 0.7][i] - c) * m[6];        // inner eye corner: the skin's own colour, flushed
     out[i] = c;
   }
   return out;

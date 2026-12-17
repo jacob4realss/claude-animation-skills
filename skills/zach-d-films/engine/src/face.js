@@ -3,7 +3,8 @@
 // bind pose, so head space is world space shifted by the head joint.
 //
 // Proportions follow adult landmarks: hairline .183, brow .131, eye line .111, nose base .066,
-// mouth line .0462, chin bottom -.008 (equal thirds); eyes 6.4 cm apart; ears from brow to nose base.
+// mouth line .0462, chin bottom -.004; eyes 6.4 cm apart centre to centre, the gap between the inner corners
+// about one eye wide (3 cm); ears from brow to nose base; 14 cm across the cheekbones, 12 across the jaw.
 import { smin, smax, sdEllipsoid as E3, sdRoundCone as RC, sstep, clamp, noise3 } from './sdf.js';
 
 export const EYE = { x: 0.0318, y: 0.111, z: 0.071, r: 0.0122 };
@@ -41,12 +42,12 @@ export function cranium(x, y, z) {
 // Measured on the eyeball: a point is projected onto the eyeball sphere along the line from its centre,
 // so the cut through the lids is a cone from the centre of the eye and the lid margins face the eye.
 export function lidCurves(xs) {
-  const hw = xs < 0 ? 0.0118 : 0.0112;              // the inner corner reaches further
+  const hw = xs < 0 ? 0.0121 : 0.0112;              // the inner corner reaches further
   const u = clamp(xs / hw, -1, 1);
   const mid = -0.0003 + 0.001 * u;                  // outer corner sits a little higher
   const w = Math.max(0, 1 - u * u);
-  const up = mid + 0.0047 * Math.pow(w, 0.5) * (1 - 0.14 * u);    // highest just inside the middle
-  const lo = mid - 0.0040 * Math.pow(w, 0.7) * (1 + 0.1 * u);     // lowest just outside the middle
+  const up = mid + 0.0053 * Math.pow(w, 0.5) * (1 - 0.14 * u);    // highest just inside the middle
+  const lo = mid - 0.0044 * Math.pow(w, 0.7) * (1 + 0.1 * u);     // lowest just outside the middle
   return { hw, u, up, lo };
 }
 
@@ -89,25 +90,25 @@ export function headSDF(x, y, z) {
     RC(x, y, z, [0.004, 0.1285, 0.0862], [0.034, 0.1325, 0.0828], 0.0082, 0.008),
     RC(x, y, z, [0.034, 0.1325, 0.0828], [0.057, 0.1265, 0.066], 0.008, 0.006), 0.01), x, y, z, 0.012);
   // midface over the maxilla, cheekbones
-  let f = E3(x, y - 0.078, z - 0.034, 0.058, 0.052, 0.062);
+  let f = E3(x, y - 0.078, z - 0.034, 0.054, 0.052, 0.062);
   f = smin(f, brow, 0.012);
-  f = smin(f, E(ax, y, z, [0.049, 0.0965, 0.043], [0.016, 0.011, 0.025], 0.12, 0.78), 0.028);   // cheekbones, blended wide so they read as a plane, not a knob
+  f = smin(f, E(ax, y, z, [0.046, 0.0965, 0.044], [0.015, 0.011, 0.025], 0.12, 0.78), 0.028);   // cheekbones, blended wide so they read as a plane, not a knob
   f = smin(f, E(ax, y, z, [0.038, 0.077, 0.068], [0.022, 0.022, 0.0158], 0, 0.35), 0.02);      // malar fat pad
   // mandible: ramus and body, the lower face, chin, the dental arch and the skin of the upper lip
-  const G = [0.05, 0.029, -0.006], C = [0.021, 0.004, 0.072], T = [0.058, 0.082, -0.012];
+  const G = [0.044, 0.035, -0.006], C = [0.013, 0.012, 0.071], T = [0.056, 0.082, -0.012];
   let jaw = smin(RC(ax, y, z, G, C, 0.0118, 0.0102), RC(ax, y, z, T, G, 0.0095, 0.0112), 0.014);
-  jaw = smin(jaw, E3(x, y - 0.036, z - 0.03, 0.045, 0.046, 0.066), 0.016);               // lower face
-  jaw = smin(jaw, E3(x, y - 0.012, z - 0.0795, 0.021, 0.017, 0.0195), 0.02);             // chin
+  jaw = smin(jaw, E3(x, y - 0.04, z - 0.03, 0.041, 0.043, 0.066), 0.024);   // soft, so the jaw edge is a curve, not a box               // lower face
+  jaw = smin(jaw, E3(x, y - 0.0185, z - 0.083, 0.017, 0.016, 0.019), 0.022);     // chin: rounded, under the lower lip             // chin
   jaw = smin(jaw, E3(x, y - 0.052, z - 0.054, 0.033, 0.027, 0.044), 0.016);              // dental arch
   jaw = smin(jaw, E3(x, y - 0.0585, z - 0.0905, 0.0235, 0.0125, 0.0125), 0.012);         // upper lip skin
   f = smin(f, jaw, 0.02);
   // buccal fat: fills the hollow under the cheekbone so the cheek rolls smoothly into the jaw
   f = smin(f, E(ax, y, z, [0.046, 0.076, 0.044], [0.016, 0.02, 0.026], 0, 0.2), 0.016);
-  f = smin(f, E(ax, y, z, [0.034, 0.059, 0.05], [0.018, 0.022, 0.028], 0, 0.25), 0.02);
+  f = smin(f, E(ax, y, z, [0.032, 0.06, 0.05], [0.016, 0.02, 0.026], 0, 0.25), 0.02);
   d = smin(d, f, 0.018);
 
   // the hollow between the bridge of the nose and the inner corner of each eye
-  if (z > 0.07 && y > 0.088 && y < 0.13 && ax < 0.035) d = smax(d, -E(ax, y, z, [0.0195, 0.108, 0.0985], [0.0055, 0.011, 0.0075], 0, -0.5), 0.008);
+  if (z > 0.07 && y > 0.088 && y < 0.13 && ax < 0.035) d = smax(d, -E(ax, y, z, [0.018, 0.1095, 0.0935], [0.0065, 0.011, 0.011], 0, -0.5), 0.008);
   // nose
   if (z > 0.07 && y > 0.05 && y < 0.13 && ax < 0.04) {
     let n = RC(x, y, z, [0, 0.112, 0.0888], [0, 0.0835, 0.1122], 0.0052, 0.0066);          // bridge
@@ -153,8 +154,8 @@ export function headSDF(x, y, z) {
     d += 0.0006 * gauss((yp - up - 0.004 - 0.001 * fu) / 0.0009) * fu * sstep(0.0, 0.006, ez);   // upper lid crease
     d += 0.0004 * gauss((yp - lo + 0.0046) / 0.0013) * fu * sstep(0.0, 0.006, ez);               // lower lid edge
     const open = Math.max(yp - up, lo - yp, Math.abs(xp) - hw) / sc;
-    d = smax(d, -Math.max(open, -ez, r - 0.0185), 0.0011);                             // rounded lid margins
-    d = smin(d, E3(xs + 0.0108, ey + 0.0005, ez - 0.0074, 0.0016, 0.0015, 0.0016), 0.001);       // caruncle
+    d = smax(d, -Math.max(open, -ez, r - 0.0185 - 0.0025 * sstep(0.0, -0.009, xs)), 0.0011);                             // rounded lid margins
+    d = smin(d, E3(xs + 0.0145, ey + 0.0004, ez - 0.0042, 0.003, 0.0019, 0.003), 0.0012);      // caruncle: fills the inner corner beyond the eyeball
     d = Math.max(d, -(r - (EYE.r + 0.0003)));
   }
 
@@ -164,7 +165,7 @@ export function headSDF(x, y, z) {
 }
 
 // ---------- the hairline (head space): negative where hair grows ----------
-const HL = [[0, 0.184], [0.32, 0.184], [0.56, 0.178], [0.74, 0.173], [0.92, 0.152], [1.1, 0.126], [1.27, 0.099], [1.42, 0.098], [1.62, 0.122], [2.1, 0.124], [2.5, 0.074], [Math.PI, 0.044]];
+const HL = [[0, 0.188], [0.32, 0.188], [0.56, 0.181], [0.74, 0.175], [0.92, 0.152], [1.1, 0.126], [1.27, 0.099], [1.42, 0.098], [1.62, 0.122], [2.1, 0.124], [2.5, 0.074], [Math.PI, 0.044]];
 export function hairLineR(q) {
   const th = Math.abs(Math.atan2(q[0], q[2]));
   let i = 0; while (i < HL.length - 2 && th > HL[i + 1][0]) i++;
@@ -217,7 +218,7 @@ export function faceMasks(q) {
   const jawZone = sstep(0.068, 0.052, y) * sstep(-0.03, 0.0, z) * sstep(-0.045, -0.015, y + 0.05 * sstep(0.02, 0.05, z));
   const upperLip = gauss(x / 0.023) * gauss((y - 0.058) / 0.0055) * sstep(0.085, 0.1, z);
   let stub = clamp(jawZone * 0.75 + upperLip * 0.7) * (1 - lip) * (1 - inMouth) * (0.85 + 0.15 * noise3(x * 1400, y * 1400, z * 1400));
-  stub = Math.max(stub, sstep(0.008, -0.002, hairLineR(q)) * 0.9);
+  stub = Math.max(stub, sstep(0.004, -0.001, hairLineR(q)) * 0.45);   // a few short hairs just under the hairline, not a band
   // shade: the upper lid, a little under the eye, and the skin under the brow hairs
   let shade = sstep(0.0175, 0.0145, re) * sstep(0.0, 0.003, ey) * sstep(-0.004, 0.002, ez) * 0.3 + sstep(0.019, 0.0145, re) * sstep(0.0, -0.005, ey) * sstep(-0.004, 0.002, ez) * 0.15;
   if (re < 0.019 && ez > -0.004) {   // lash line: the dense roots darken the edge of both lids
@@ -228,6 +229,6 @@ export function faceMasks(q) {
   }
   const b = browAt(ax);
   if (b) shade = Math.max(shade, sstep(b.h + 0.0012, b.h - 0.0006, Math.abs(y - b.y)) * sstep(0.06, 0.075, z) * 0.55);
-  const corner = gauss((ex + 0.0108) / 0.0026) * gauss((ey + 0.0005) / 0.0024) * sstep(-0.002, 0.004, ez) * 0.55;
+  const corner = gauss((ex + 0.0142) / 0.0036) * gauss((ey + 0.0004) / 0.0024) * sstep(-0.002, 0.004, ez) * 0.55;
   return [red, lip, inMouth, stub, shade, corner];
 }
